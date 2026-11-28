@@ -798,6 +798,8 @@ local function request(kind)
     if not on_duty() then return false, 'off_duty' end
     if kind == 'police' and medic() then kind = 'cover' end -- (a medic asking for police wants help on scene, not a transport)
     if not KINDS[kind] then return false, 'not_available' end
+    -- No AI patrol cars (they weren't up to it): an officer's own cover never comes; a medic's goes to player officers only.
+    if kind == 'cover' and not medic() then return false, 'not_available' end
     if kind == 'tow' then return request_tow() end
     if active(kind) or (asked and asked.kind == kind) then return false, 'already_en_route' end
     local def = B.units[kind]
@@ -827,6 +829,7 @@ RegisterNetEvent('c3r:ems:request:ai', function(why)
     asked = nil
     if not a or not on_duty() then return end
     local police = a.kind == 'cover'
+    if police then return say('No officer available to respond.') end -- (no AI patrol cars)
     if why ~= 'none' then
         say(police and 'No officer available. A patrol unit is on its way.' or 'No paramedic available. An ambulance crew is on its way.')
     end
@@ -1045,12 +1048,9 @@ end
 
 local function request_pursuit(level)
     if not on_duty() then return false, 'off_duty' end
+    if level ~= 'air' then return false, 'not_available' end -- (the air unit only: the AI pursuit cars weren't up to it)
     local target, on_foot = chase_target()
-    if not target then
-        if level == 'air' then return false, 'no_pursuit' end
-        local ok, why = request('cover') -- "backup" with no chase on: a unit to stand by
-        return ok, ok and 'cover' or why -- (so dispatch says "cover unit", not "pursuit units")
-    end
+    if not target then return false, 'no_pursuit' end
     local def = B.units[level == 'air' and 'air' or 'pursuit']
     if level == 'air' then
         if active('air') then return false, 'already_en_route' end

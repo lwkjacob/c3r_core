@@ -37,7 +37,7 @@ function LikelyIntents()
     local function add(list) for _, id in ipairs(list) do set[id] = true end end
     if State.stop then
         add({ 'plate_check', 'name_check', 'request_tow', 'request_police', 'request_ambulance',
-              'hold_traffic', 'release_traffic', 'pursuit_backup', 'request_cover', 'complete_callout' })
+              'hold_traffic', 'release_traffic', 'complete_callout' }) -- (no cover units: c3r has none to send)
     end
     if State.pursuit then add({ 'cancel_pursuit', 'pursuit_backup', 'air_support', 'cancel_backup', 'panic', 'plate_check' }) end
     if GetGameTimer() < State.offer_until or Pd('isOfferedCallout') then add({ 'accept_callout' }) end
@@ -330,8 +330,8 @@ end
 AddIntent({
     id = 'pursuit_backup', verb = 'request', slot = 'code',
     say = { 'backup', 'back up', 'additional units', 'more units' },
-    -- (in a chase, the helicopter is the only backup: the AI pursuit cars weren't up to it; no chase, c3r sends cover)
-    run = function(ctx) pursuit_backup(State.pursuit and 'air' or PURSUIT_BY_CODE[ctx.code or 2] or 'medium') end,
+    -- (the helicopter is the only backup c3r sends, in a car or foot chase: the AI pursuit and cover cars weren't up to it)
+    run = function() pursuit_backup('air') end,
 })
 
 AddIntent({
