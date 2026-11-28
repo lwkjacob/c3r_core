@@ -359,6 +359,30 @@ Callout({
             second = vector4(-58.50, -1843.00, 26.60, 117.0),
             second_car = vector4(-57.00, -1846.50, 26.50, 142.0),
         } },
+        { street = 'Great Ocean Hwy', at = vector3(615.36, 6519.58, 28.23), points = {
+            first = vector4(615.36, 6519.58, 28.23, 328.1),
+            first_car = vector4(615.14, 6517.41, 27.58, 258.5),
+            second = vector4(624.38, 6517.43, 28.21, 343.7),
+            second_car = vector4(623.55, 6515.83, 27.60, 256.2),
+        } },
+        { street = 'Panorama Dr', at = vector3(1723.85, 3493.87, 37.14), points = {
+            first = vector4(1723.85, 3493.87, 37.14, 248.4),
+            first_car = vector4(1724.12, 3495.79, 36.53, 267.0),
+            second = vector4(1725.33, 3489.18, 37.26, 13.6),
+            second_car = vector4(1727.64, 3492.95, 36.66, 355.0),
+        } },
+        { street = 'Clinton Ave', at = vector3(651.25, 194.77, 95.66), points = {
+            first = vector4(651.25, 194.77, 95.66, 330.5),
+            first_car = vector4(651.14, 192.77, 95.01, 229.9),
+            second = vector4(646.97, 195.53, 95.96, 307.4),
+            second_car = vector4(646.77, 194.05, 95.32, 262.4),
+        } },
+        { street = 'Dorset Dr', at = vector3(-520.87, -398.22, 35.02), points = {
+            first = vector4(-520.87, -398.22, 35.02, 225.3),
+            first_car = vector4(-523.71, -398.74, 34.36, 216.2),
+            second = vector4(-521.28, -408.03, 34.86, 354.5),
+            second_car = vector4(-523.01, -403.44, 34.27, 9.3),
+        } },
     },
 
     stories = {

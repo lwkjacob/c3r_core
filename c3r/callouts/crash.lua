@@ -343,7 +343,7 @@ Callout({
         { 'second_car', 'The car in front, stopped in the lane. Sit in a car parked there.', 'car' },
         { 'first', 'The driver of the car behind: beside it, on the side away from traffic. They may be lying here hurt.' },
         { 'second', 'The driver of the car in front: beside it, on the side away from traffic. They may be lying here hurt.' },
-        { 'caller', 'The motorist who called: on the pavement or the verge, close by.' },
+        { 'caller', 'The motorist who called: on the pavement or the verge, close by. Press Z to skip.', optional = true },
         { 'third', 'Someone else in it: on foot, a few metres from the cars, clear of traffic.' },
         { 'third_car', 'A van that ploughed into the back of it all: behind the first car, at an angle. Sit in a car parked there. Without this point the pile-up never comes up here.', 'car', optional = true },
         { 'fourth_car', 'One more car caught up in it: slewed across the road or the verge. Sit in a car parked there.', 'car', optional = true },
@@ -382,12 +382,22 @@ Callout({
             third_car = vector4(-76.69, -106.38, 57.46, 110.1),
             fourth_car = vector4(-101.86, -122.02, 57.30, 117.8),
         } },
+        { street = 'Fudge Ln', at = vector3(1443.39, -1512.08, 62.81), points = {
+            scene = vector4(1443.39, -1512.08, 62.81, 110.8),
+            first_car = vector4(1441.06, -1513.72, 61.92, 300.2),
+            second_car = vector4(1444.23, -1511.98, 62.24, 152.6),
+            first = vector4(1438.04, -1513.77, 62.22, 41.3),
+            second = vector4(1444.14, -1509.60, 62.89, 70.1),
+            caller = vector4(1434.76, -1499.28, 63.22, 196.9),
+            third = vector4(1440.59, -1505.73, 62.84, 139.5),
+        } },
     },
 
     stories = {
         -- ── A small rear-end, and the one behind was on their phone. ─────────────────────────────────────────────
         bump = {
             weight = 4,
+            needs = { 'caller' }, -- (only the caller saw the phone)
             setup = function(c)
                 caller(c, {
                     c_what = { "The one behind ran into the back of the other one. Not hard. They've been going at it about whose fault it is ever since." },

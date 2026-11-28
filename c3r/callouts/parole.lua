@@ -342,8 +342,8 @@ Callout({
         { 'client', 'The client, out in the yard or round the side: well within 10 m of the door, so he can hear what is said there.' },
         { 'yard', 'Something on the property: on the ground by the bins.' },
         { 'car', 'A car parked at the house. Sit in a car parked there.', 'car' },
-        { 'away', 'Where he is in the story where he has left: on foot beside his car, round the corner.' },
-        { 'away_car', 'His car there, pointing the way out. Sit in a car parked there.', 'car' },
+        { 'away', 'Where he is in the story where he has left: on foot beside his car, round the corner. Press Z to skip that story here.', optional = true },
+        { 'away_car', 'His car there, pointing the way out. Sit in a car parked there.', 'car', optional = true },
     },
     -- Add more with /c3rplace parole in game (it writes them here). This one is a rough placeholder.
     locations = {
@@ -373,6 +373,34 @@ Callout({
             car = vector4(408.46, 2969.64, 40.56, 121.2),
             away = vector4(276.34, 2837.48, 43.51, 264.7),
             away_car = vector4(273.33, 2839.48, 43.09, 209.7),
+        } },
+        { street = 'Procopio Dr', at = vector3(-227.69, 6398.96, 31.33), streets = { client = 'Paleto Blvd' }, points = {
+            agent = vector4(-227.69, 6398.96, 31.33, 42.0),
+            other = vector4(-228.32, 6378.25, 31.76, 33.7),
+            client = vector4(-216.72, 6374.50, 31.51, 288.0),
+            yard = vector4(-220.53, 6388.49, 31.68, 41.1),
+            car = vector4(-223.06, 6385.58, 30.98, 232.8),
+        } },
+        { street = 'Marina Dr', at = vector3(1493.77, 3732.69, 34.27), streets = { other = 'Panorama Dr', client = 'Panorama Dr' }, points = {
+            agent = vector4(1493.77, 3732.69, 34.27, 179.7),
+            other = vector4(1501.07, 3695.09, 35.21, 98.0),
+            client = vector4(1502.51, 3681.02, 34.59, 20.1),
+            yard = vector4(1492.15, 3691.36, 34.36, 10.1),
+            car = vector4(1492.63, 3700.76, 34.02, 27.3),
+        } },
+        { street = 'Hangman Ave', at = vector3(-1423.51, 553.26, 123.21), streets = { client = 'North Sheldon Ave' }, points = {
+            agent = vector4(-1423.51, 553.26, 123.21, 148.8),
+            other = vector4(-1405.21, 561.43, 125.41, 176.4),
+            client = vector4(-1417.38, 577.36, 124.89, 90.8),
+            yard = vector4(-1418.59, 556.75, 123.98, 162.3),
+            car = vector4(-1414.46, 558.94, 123.88, 202.0),
+        } },
+        { street = 'Imagination Ct', at = vector3(-1189.09, -1110.11, 4.36), points = {
+            agent = vector4(-1189.09, -1110.11, 4.36, 59.4),
+            other = vector4(-1160.74, -1101.76, 6.53, 20.2),
+            client = vector4(-1171.19, -1111.04, 2.35, 135.1),
+            yard = vector4(-1177.48, -1112.40, 3.17, 70.0),
+            car = vector4(-1166.25, -1115.43, 1.68, 119.7),
         } },
     },
 
@@ -560,6 +588,7 @@ Callout({
         -- ── He's cut his monitor and gone. ───────────────────────────────────────────────────────────────────────
         gone = {
             weight = 2,
+            needs = { 'away', 'away_car' },
             setup = function(c)
                 the_agent(c, a_name(), {})
                 the_door(c, { male = false, secret = 'clean', demeanor = 'nervous', home = true, items = {} }, {

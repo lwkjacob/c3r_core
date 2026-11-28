@@ -451,6 +451,27 @@ Callout({
             car = vector4(348.97, -1966.37, 24.11, 317.0),
             exit = vector4(269.44, -2001.81, 19.39, 242.2),
         } },
+        { street = 'Marina Dr', at = vector3(447.63, 3566.17, 33.24), points = {
+            staging = vector4(447.63, 3566.17, 33.24, 309.6),
+            uc = vector4(446.87, 3568.87, 33.24, 247.0),
+            deal = vector4(375.77, 3588.89, 33.29, 48.7),
+            car = vector4(344.24, 3601.29, 32.83, 124.4),
+            exit = vector4(381.68, 3564.08, 32.69, 250.4),
+        } },
+        { street = 'Rockford Dr', at = vector3(-692.98, -105.06, 37.62), streets = { deal = 'South Boulevard Del Perro', car = 'South Boulevard Del Perro', exit = 'Boulevard Del Perro' }, points = {
+            staging = vector4(-692.98, -105.06, 37.62, 303.9),
+            uc = vector4(-693.98, -106.63, 37.63, 210.3),
+            deal = vector4(-745.49, -78.91, 41.66, 32.1),
+            car = vector4(-728.28, -69.01, 41.17, 26.0),
+            exit = vector4(-830.14, -75.47, 37.66, 116.5),
+        } },
+        { street = 'West Mirror Drive', at = vector3(1048.17, -790.04, 57.99), streets = { uc = 'Del Perro Fwy', exit = 'Mirror Park Blvd' }, points = {
+            staging = vector4(1048.17, -790.04, 57.99, 84.4),
+            uc = vector4(1045.82, -791.13, 57.99, 11.1),
+            deal = vector4(1121.80, -782.28, 57.66, 341.9),
+            car = vector4(1162.69, -770.12, 56.85, 321.1),
+            exit = vector4(1150.83, -799.07, 56.85, 88.9),
+        } },
     },
 
     stories = {

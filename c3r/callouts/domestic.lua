@@ -178,12 +178,12 @@ Callout({
     -- The points each location needs, in the order /c3rplace domestic walks you through them ('car': sit in a car).
     -- The first is where the call is (units are on scene within Config.Callouts.arrive m of it).
     points = {
-        { 'neighbour', 'Where the neighbour who called it in waits: their own lawn, on the phone.' },
         { 'woman', 'Her, at the front door.' },
+        { 'neighbour', 'Where the neighbour who called it in waits: their own lawn, on the phone. No neighbour here? Press Z.', optional = true },
         { 'man', 'Him, in the yard: well within 10 m of her, so he can hear what she says.' },
         { 'evidence', 'What is out in the yard (a phone, a plate, a lamp...): on the ground.' },
-        { 'man_drove_to', 'Where he is in the story where he drove off: round the corner, a street or two away.' },
-        { 'man_car', 'His car, parked there. Sit in a car parked where it should be.', 'car' },
+        { 'man_drove_to', 'Where he is in the story where he drove off: round the corner, a street or two away. Press Z to skip that story here.', optional = true },
+        { 'man_car', 'His car, parked there. Sit in a car parked where it should be.', 'car', optional = true },
     },
     -- Add more with /c3rplace domestic in game (it writes them here), or by hand.
     locations = {
@@ -337,7 +337,7 @@ Callout({
                     local who = out.man == 'arrested' and c:name('man') or out.woman == 'arrested' and c:name('woman')
                     if who then return ('Arrested %s after a verbal argument. No injuries or offence recorded.'):format(who) end
                     return 'Verbal argument, no offence. Both parties advised.'
-                        .. (c:who('neighbour').facts.c_regular and ' The neighbour has called about them before.' or '')
+                        .. (c:who('neighbour') and c:who('neighbour').facts.c_regular and ' The neighbour has called about them before.' or '')
                 end)
             end,
         },
@@ -345,6 +345,7 @@ Callout({
         -- ── He drove off drunk before you got there. ────────────────────────────────────────────────────────────
         left = {
             weight = 2,
+            needs = { 'man_drove_to', 'man_car' },
             setup = function(c)
                 c:person('neighbour', { at = 'neighbour', label = 'Neighbour', scene = 'WORLD_HUMAN_STAND_MOBILE', questions = NEIGHBOUR_Q,
                     lines = {
@@ -413,6 +414,7 @@ Callout({
         -- ── She rang it in. She's the one who went for him. ─────────────────────────────────────────────────────
         caller = {
             weight = 2,
+            needs = { 'neighbour' },
             setup = function(c)
                 c:person('neighbour', { at = 'neighbour', label = 'Neighbour', scene = 'WORLD_HUMAN_STAND_MOBILE', questions = NEIGHBOUR_Q,
                     lines = {

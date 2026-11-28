@@ -427,7 +427,7 @@ Callout({
     -- The first is where the call is (units are on scene within Config.Callouts.arrive m of it).
     points = {
         { 'caller', 'The caller, on the pavement outside the house.' },
-        { 'neighbour', 'The neighbour, on their own step or lawn next door.' },
+        { 'neighbour', 'The neighbour, on their own step or lawn next door. No neighbour here? Press Z.', optional = true },
         { 'door', 'The front door, on the step: what is on the doorstep lies here.' },
         { 'answer', 'Whoever is at the house, on the path 2 to 3 m from the door.' },
         { 'back', 'A back door or window, on the ground beside it.' },

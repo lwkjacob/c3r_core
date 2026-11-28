@@ -364,6 +364,30 @@ Callout({
             their_car = vector4(1938.83, 3792.14, 31.69, 131.6),
             next = vector4(1818.95, 3713.86, 33.23, 120.6),
         } },
+        { street = 'Vitus St', at = vector3(-1337.19, -1275.28, 4.90), points = {
+            caller = vector4(-1337.19, -1275.28, 4.90, 104.2),
+            neighbour = vector4(-1340.33, -1266.38, 4.90, 142.9),
+            spot = vector4(-1392.13, -1319.76, 4.15, 79.6),
+            subject = vector4(-1393.40, -1327.52, 4.15, 82.9),
+            their_car = vector4(-1395.47, -1330.49, 3.47, 161.0),
+            hurt = vector4(-1401.73, -1324.59, 3.81, 152.9),
+        } },
+        { street = 'North Sheldon Ave', at = vector3(-1219.00, 665.46, 144.53), streets = { spot = 'Hillcrest Ridge Access Rd', subject = 'Hillcrest Ridge Access Rd', their_car = 'Hillcrest Ridge Access Rd', hurt = 'Hillcrest Ridge Access Rd' }, points = {
+            caller = vector4(-1219.00, 665.46, 144.53, 33.1),
+            neighbour = vector4(-1247.37, 643.83, 142.56, 317.5),
+            spot = vector4(-1182.81, 699.76, 148.57, 243.2),
+            subject = vector4(-1189.69, 698.03, 148.04, 301.1),
+            their_car = vector4(-1180.23, 697.16, 147.75, 242.6),
+            hurt = vector4(-1184.36, 700.50, 148.66, 26.4),
+        } },
+        { street = 'Procopio Promenade', at = vector3(-682.26, 5770.79, 17.51), points = {
+            caller = vector4(-682.26, 5770.79, 17.51, 66.9),
+            neighbour = vector4(-684.09, 5766.89, 17.51, 51.6),
+            spot = vector4(-764.95, 5860.20, 11.24, 338.3),
+            subject = vector4(-781.77, 5855.13, 9.36, 80.2),
+            their_car = vector4(-784.33, 5855.10, 8.57, 35.5),
+            hurt = vector4(-788.36, 5861.21, 8.08, 30.3),
+        } },
     },
 
     stories = {

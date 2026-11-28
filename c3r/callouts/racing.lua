@@ -313,6 +313,30 @@ Callout({
             boss = vector4(311.35, -1539.36, 29.29, 27.8),
             hurt = vector4(309.40, -1528.02, 29.20, 236.0),
         } },
+        { street = 'Vespucci Blvd', at = vector3(-847.42, -831.42, 19.42), streets = { witness = 'Decker St' }, points = {
+            line = vector4(-847.42, -831.42, 19.42, 98.3),
+            car1 = vector4(-837.94, -833.41, 18.77, 91.4),
+            car2 = vector4(-837.94, -829.46, 18.78, 90.5),
+            witness = vector4(-844.84, -821.71, 19.34, 156.3),
+        } },
+        { street = 'Los Santos Freeway', at = vector3(1147.58, 390.86, 91.40), points = {
+            line = vector4(1147.58, 390.86, 91.40, 314.9),
+            car1 = vector4(1143.61, 391.21, 90.78, 313.0),
+            car2 = vector4(1148.12, 387.19, 90.78, 312.5),
+            witness = vector4(1156.59, 388.22, 91.47, 37.7),
+        } },
+        { street = 'Joshua Rd', at = vector3(714.77, 3524.96, 34.03), points = {
+            line = vector4(714.77, 3524.96, 34.03, 271.3),
+            car1 = vector4(709.68, 3527.73, 33.60, 275.8),
+            car2 = vector4(709.41, 3521.86, 33.60, 274.8),
+            witness = vector4(718.00, 3516.62, 34.16, 339.8),
+        } },
+        { street = 'Procopio Dr', at = vector3(-43.19, 6617.02, 30.35), points = {
+            line = vector4(-43.19, 6617.02, 30.35, 127.7),
+            car1 = vector4(-37.50, 6618.68, 29.63, 124.6),
+            car2 = vector4(-38.86, 6622.82, 29.63, 122.8),
+            witness = vector4(-44.67, 6623.37, 30.02, 195.9),
+        } },
     },
 
     stories = {

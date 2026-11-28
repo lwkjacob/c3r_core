@@ -86,7 +86,7 @@ Write each description so someone placing it in game knows exactly where to stan
 ```
 
 - In `/c3rplace`, **Z** skips it. The first point can't be optional.
-- At a location without it, any person, car or clue placed there isn't made, and an objective that only marks them isn't on the card. Everything else carries on, but `c:who(key)` is nil for them, so check before reading their facts.
+- At a location without it, any person, car or clue placed there isn't made, and an objective that only marks them isn't on the card (`c:is_done` stays false for it, so an ending that waits on it never comes there: don't gate an ending on an optional person's objective). Everything else carries on, but `c:who(key)` is nil for them, so check before reading their facts.
 - A story that can't work without some points says so, and only plays at locations that have them:
 
 ```lua

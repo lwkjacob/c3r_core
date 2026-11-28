@@ -501,7 +501,7 @@ Callout({
     -- grudge, without car nobody drives off.
     points = {
         { 'witness', 'The witness, at the edge of the scene, where people have run to.' },
-        { 'guard', 'A security guard, in a doorway or at a post near the edge of the scene.' },
+        { 'guard', 'A security guard, in a doorway or at a post near the edge of the scene. No security here? Press Z.', optional = true },
         { 'start', 'Where it started: on the ground, in the middle of it.' },
         { 'hurt1', 'Someone wounded, on the ground near where it started.' },
         { 'hurt2', 'Someone else wounded, within 20 m of the first.' },

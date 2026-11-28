@@ -209,8 +209,8 @@ Callout({
     -- The points each location needs, in the order /c3rplace noise walks you through them. The first is where the call is
     -- (units are on scene within Config.Callouts.arrive m of it).
     points = {
-        { 'caller', 'The neighbour who called it in, on their own doorstep next door.' },
         { 'resident', 'Whoever answers, at the front door of the noisy house.' },
+        { 'caller', 'The neighbour who called it in, on their own doorstep next door. No neighbour here? Press Z.', optional = true },
         { 'other', 'A second person at the side gate or the garage, 5 to 10 m from the door and close to the car.' },
         { 'yard', 'Something on the ground round the side or the back of the house.' },
         { 'source', 'What is making the noise: by a window, or against the fence between the two houses.' },
@@ -241,6 +241,29 @@ Callout({
             yard = vector4(878.73, -210.25, 70.78, 258.2),
             source = vector4(878.60, -193.28, 70.78, 258.8),
             car = vector4(871.46, -203.28, 70.36, 143.9),
+        } },
+        { street = 'Steele Way', at = vector3(-931.68, 123.58, 56.72), streets = { yard = 'Spanish Ave', source = 'Spanish Ave', car = 'Spanish Ave' }, points = {
+            resident = vector4(-931.68, 123.58, 56.72, 24.2),
+            caller = vector4(-949.67, 125.72, 57.41, 304.1),
+            other = vector4(-921.28, 114.36, 55.32, 127.7),
+            yard = vector4(-926.09, 103.55, 55.34, 167.7),
+            source = vector4(-911.37, 99.99, 55.31, 5.2),
+            car = vector4(-916.38, 105.18, 54.71, 89.2),
+        } },
+        { street = 'Mountain View Dr', at = vector3(1731.12, 3808.86, 34.75), streets = { other = 'Cholla Springs Ave', yard = 'Cholla Springs Ave', source = 'Cholla Springs Ave' }, points = {
+            resident = vector4(1731.12, 3808.86, 34.75, 80.9),
+            caller = vector4(1740.41, 3781.70, 34.23, 145.1),
+            other = vector4(1744.02, 3814.73, 34.71, 22.8),
+            yard = vector4(1739.62, 3813.93, 34.71, 107.3),
+            source = vector4(1744.12, 3808.92, 34.72, 118.7),
+            car = vector4(1720.31, 3809.40, 34.32, 26.3),
+        } },
+        { street = 'Procopio Dr', at = vector3(-271.91, 6399.92, 31.34), points = {
+            resident = vector4(-271.91, 6399.92, 31.34, 205.6),
+            other = vector4(-278.70, 6407.04, 31.38, 22.4),
+            yard = vector4(-265.94, 6413.37, 30.86, 238.3),
+            source = vector4(-271.56, 6408.05, 31.09, 120.3),
+            car = vector4(-265.15, 6405.49, 30.34, 211.7),
         } },
     },
 
@@ -342,6 +365,7 @@ Callout({
         -- ── The noise is a burglary. ─────────────────────────────────────────────────────────────────────────────
         sitter = {
             weight = 2,
+            needs = { 'caller' }, -- (only the neighbour knows he doesn't live there)
             setup = function(c)
                 neighbour(c, {
                     c_heard = { "Bumping. Dragging. Something heavy going down the stairs, over and over. At this hour." },
@@ -479,6 +503,7 @@ Callout({
         -- ── The caller started it. ───────────────────────────────────────────────────────────────────────────────
         feud = {
             weight = 2,
+            needs = { 'caller' }, -- (the neighbour is the feud)
             setup = function(c)
                 neighbour(c, {
                     c_heard = { "The same song. The same song, for four hours, pointed at my house. He's doing it on purpose." },
