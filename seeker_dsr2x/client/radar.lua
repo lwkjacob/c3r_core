@@ -212,6 +212,17 @@ local function syncNuiFocus()
     end
 end
 
+-- Another resource's screen that needs the keyboard (lwk_mdt): no keeping game input while it's up, then back as it was.
+AddEventHandler('lwk:nuiOwner', function(res, on)
+    if res == GetCurrentResourceName() then return end
+    if on then
+        if SetNuiFocusKeepInput then SetNuiFocusKeepInput(false) end
+    else
+        lastNuiFocusKey = nil
+        syncNuiFocus()
+    end
+end)
+
 -- Ray trace config (simplified from wk_wars2x)
 local RAY_TRACES = {
     { startX = 0.0, endX = 0.0, endY = 0.0, rayType = 'same' },

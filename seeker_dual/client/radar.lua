@@ -95,6 +95,17 @@ local function syncNuiFocus()
     end
 end
 
+-- Another resource's screen that needs the keyboard (lwk_mdt): no keeping game input while it's up, then back as it was.
+AddEventHandler('lwk:nuiOwner', function(res, on)
+    if res == GetCurrentResourceName() then return end
+    if on then
+        if SetNuiFocusKeepInput then SetNuiFocusKeepInput(false) end
+    else
+        lastNuiFocusKey = nil
+        syncNuiFocus()
+    end
+end)
+
 --- Controls suppressed while the cursor is up with input passthrough on. Driving is
 --- deliberately untouched: steering, throttle, brake, handbrake and exit all stay live.
 local NUI_PASSTHROUGH_BLOCKED = {

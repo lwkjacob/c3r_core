@@ -54,7 +54,9 @@ local function open_mdt(view)
     end
     is_open = true
     SetNuiFocus(true, true)
-    SetNuiFocusKeepInput(false) -- (another resource can leave it on: typing would reach the game, 1-3 the sirens)
+    -- Keep-input is a vote per resource: any other one with focus that votes for it (a radar remote, the phone, the G
+    -- wheel in a car) passes typing to the game, 1-3 the sirens. Ours drop theirs while the MDT is up ('lwk:nuiOwner').
+    TriggerEvent('lwk:nuiOwner', GetCurrentResourceName(), true)
     if not on_duty() then return SendNUIMessage({ type = 'open', civ = true }) end -- off shift: Citizen Portal
     TriggerServerEvent('lwk_mdt:callsign', callsign())
     SendNUIMessage({
@@ -67,6 +69,7 @@ end
 local function close_mdt()
     is_open = false
     SetNuiFocus(false, false)
+    TriggerEvent('lwk:nuiOwner', GetCurrentResourceName(), false)
 end
 
 -- Open only, never toggle: another resource's key on the same press (lwk_cad's F7 runs /mdt) would
@@ -104,7 +107,10 @@ RegisterNUICallback('run', function(data, cb)
 end)
 
 AddEventHandler('onResourceStop', function(res)
-    if res == GetCurrentResourceName() and is_open then SetNuiFocus(false, false) end
+    if res == GetCurrentResourceName() and is_open then
+        SetNuiFocus(false, false)
+        TriggerEvent('lwk:nuiOwner', res, false)
+    end
 end)
 
 -- ─── server -> client ────────────────────────────────────────────────────────

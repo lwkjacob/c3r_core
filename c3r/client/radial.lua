@@ -198,6 +198,13 @@ local function close()
     NoPause()
 end
 
+-- Another resource's screen that needs the keyboard (lwk_mdt): our wheel goes, and with it our vote to keep game input.
+AddEventHandler('lwk:nuiOwner', function(res, on)
+    if not on or res == GetCurrentResourceName() then return end
+    close()
+    SetNuiFocusKeepInput(false)
+end)
+
 RegisterCommand('+c3r_radial', function()
     if open then -- (sat in a car the game still sees G: it closes the wheel)
         if IsPedInAnyVehicle(PlayerPedId(), false) then close() end

@@ -744,6 +744,20 @@ local function watch(s)
             for net, o in pairs(s.occ) do if not o.away then SetNetworkIdCanMigrate(net, false) end end
             if s.stopped and car then SetVehicleUndriveable(s.veh, true) end
         end
+        -- Anyone of theirs out of the car (told out, pulled out, running): it's locked, so nobody wanders back to it and drives
+        -- off. Told back in, it's open again.
+        if not s.assist and DoesEntityExist(s.veh) and NetworkHasControlOfEntity(s.veh) then
+            local lock, boarding = false, false
+            for _, o in pairs(s.occ) do
+                lock = lock or o.out == true
+                boarding = boarding or (o.doing == 'back' and DoesEntityExist(o.ped) and not IsPedInAnyVehicle(o.ped, false))
+            end
+            lock = lock and not boarding
+            if lock ~= (s.locked or false) then -- (never touched until someone's out: a car locked to start with stays so)
+                s.locked = lock
+                SetVehicleDoorsLocked(s.veh, lock and 2 or 1)
+            end
+        end
         if not s.assist and s.ped and s.stopped and not s.mode and IsPedInVehicle(s.ped, s.veh, false) then
             if s.hint.gun and not s.fired and not s.felony and d < 7.0 and not IsPedInAnyVehicle(me, false) then
                 s.fired = true
@@ -929,8 +943,11 @@ function TASKS.exit(s, o, mine)
     o.out = true
     ClearPedTasks(o.ped)
     local out = false
+    local veh = GetVehiclePedIsIn(o.ped, false) -- (the car they're really in: not always the stop's)
+    if veh == 0 then veh = s.veh end
+    if s.locked and veh == s.veh then s.locked = false SetVehicleDoorsLocked(veh, 1) end -- (locked once one's out: watch)
     for _, flag in ipairs({ 256, 0, 16 }) do -- door left open; normal; teleport out
-        TaskLeaveVehicle(o.ped, s.veh, flag)
+        TaskLeaveVehicle(o.ped, veh, flag)
         out = wait_until(flag == 16 and 2000 or 6000, function() return not IsPedInAnyVehicle(o.ped, false) end)
         if out or not current(s, o, mine) then break end
         log('%s could not get out (flag %d), trying again', o.role, flag)
@@ -945,6 +962,7 @@ end
 
 function TASKS.back(s, o, mine)
     o.out, o.spot, o.following = false, nil, false
+    if s.locked and DoesEntityExist(s.veh) then s.locked = false SetVehicleDoorsLocked(s.veh, 1) end -- (see watch)
     TaskEnterVehicle(o.ped, s.veh, 15000, o.seat, 1.0, 1, 0)
     wait_until(16000, function() return not current(s, o, mine) or IsPedInVehicle(o.ped, s.veh, false) end)
     if current(s, o, mine) and o.seat == -1 and IsPedInVehicle(o.ped, s.veh, false) then hold(s) end
@@ -1178,13 +1196,31 @@ end
 
 -- Into the back of the officer's car (the last one they drove, parked close by). From there they're the
 -- officer's until booked at a station, whether or not the stop is still going.
+-- Where a prisoner goes: the nearest emergency vehicle within 15 m with a free back seat, standing still with nobody at the
+-- wheel, that no other player drove last (theirs to book from, not this officer's); not the stop's own car or an AI unit's.
+-- Else the car the officer last drove.
+local function patrol_car(s, me)
+    local at, best, best_d = GetEntityCoords(me), nil, 15.0
+    for _, v in ipairs(GetGamePool('CVehicle')) do
+        local last = GetLastPedInVehicleSeat(v, -1)
+        if v ~= s.veh and GetVehicleClass(v) == 18 and not IsBackup(v) and (IsVehicleSeatFree(v, 1) or IsVehicleSeatFree(v, 2))
+            and IsVehicleSeatFree(v, -1) and GetEntitySpeed(v) < 1.0 and not (last ~= 0 and last ~= me and IsPedAPlayer(last)) then
+            local d = #(GetEntityCoords(v) - at)
+            if d < best_d then best, best_d = v, d end
+        end
+    end
+    if best then return best end
+    local car = GetVehiclePedIsIn(me, true)
+    if car == 0 or car == s.veh or #(GetEntityCoords(car) - at) > 15.0 then return nil end
+    return car
+end
+
 function TASKS.seat(s, o)
     local me = PlayerPedId()
-    local car = GetVehiclePedIsIn(me, true)
-    if car == 0 or car == s.veh or #(GetEntityCoords(car) - GetEntityCoords(me)) > 15.0 then car = nil end
+    local car = patrol_car(s, me)
     local seat = car and ((IsVehicleSeatFree(car, 1) and 1) or (IsVehicleSeatFree(car, 2) and 2))
     if not seat then
-        return Prompt('mode', 'info', 'No room', 'Park your patrol car close by, with a free back seat.', 4000)
+        return Prompt('mode', 'info', 'No room', 'Get an emergency vehicle within 15 m, with a free back seat.', 4000)
     end
     if o.escorted then DetachEntity(o.ped, true, false) end
     o.escorted = false
@@ -1211,11 +1247,20 @@ function TASKS.getup(s, o)
 end
 
 function TASKS.unseat(s, o, mine)
-    local car = o.seated
+    local car = GetVehiclePedIsIn(o.ped, false) -- (whatever they're really sat in: the one noted can be out of date)
+    if car == 0 then car = o.seated end
+    local held, was_out = Custody[o.net], o.out
     o.seated, o.out, Custody[o.net] = nil, true, nil
-    if car and IsPedInVehicle(o.ped, car, false) then
-        TaskLeaveVehicle(o.ped, car, 16)
-        wait_until(3000, function() return not IsPedInAnyVehicle(o.ped, false) end)
+    if car and car ~= 0 and IsPedInVehicle(o.ped, car, false) then
+        ClearPedTasks(o.ped) -- (a drive or a hold on them keeps them sat there)
+        for _, flag in ipairs(o.cuffed and { 16 } or { 0, 16 }) do -- (a prisoner is lifted out; anyone else climbs out)
+            TaskLeaveVehicle(o.ped, car, flag)
+            if wait_until(flag == 16 and 3000 or 5000, function() return not IsPedInAnyVehicle(o.ped, false) end) then break end
+        end
+        if IsPedInAnyVehicle(o.ped, false) then -- still sat there: say so, rather than the menu thinking they're out
+            o.seated, o.out, Custody[o.net] = car, was_out, held
+            return
+        end
     end
     if current(s, o, mine) and o.cuffed then
         o.anchor = GetEntityCoords(o.ped)
@@ -1864,6 +1909,7 @@ local function let_go(s)
         SetVehicleUndriveable(s.veh, false)
         SetEntityMaxSpeed(s.veh, 500.0)
         SetVehicleIndicatorLights(s.veh, 0, false)
+        if s.locked then s.locked = false SetVehicleDoorsLocked(s.veh, 1) end -- (locked while they were out: watch)
         SetVehicleIndicatorLights(s.veh, 1, false)
         SetNetworkIdCanMigrate(s.veh_net, true)
         if not Entity(s.veh).state.c3r_callout then SetEntityAsNoLongerNeeded(s.veh) end -- (a call's car is the call's, empty or not)
@@ -1891,6 +1937,7 @@ end
 -- Done: everyone back in their seat, signal, and pull back into traffic. With the car towed or the driver
 -- arrested (or gone), whoever's left walks.
 local function drive_off(s)
+    if DoesEntityExist(s.veh) and s.locked then SetVehicleDoorsLocked(s.veh, 1) end -- (theirs again: see watch)
     local free = {}
     for _, o in pairs(s.occ) do
         o.task = nil -- any task still running for them stops here

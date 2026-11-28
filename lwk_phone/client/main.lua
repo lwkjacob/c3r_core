@@ -53,10 +53,18 @@ end
 
 --- Hand out mouse and keyboard. With Config.walk the game keeps the keyboard so the player can
 --- move; while a text field has focus it does not, or typing would walk the character about.
+local screenUp = false -- another resource's screen that needs the keyboard (lwk_mdt) is up: the game gets none of it
+
 local function focus()
     SetNuiFocus(isOpen, isOpen and not cursorOff)
-    SetNuiFocusKeepInput(isOpen and (Config.walk or cursorOff) and not typing)
+    SetNuiFocusKeepInput(isOpen and (Config.walk or cursorOff) and not typing and not screenUp)
 end
+
+AddEventHandler('lwk:nuiOwner', function(res, on)
+    if res == GetCurrentResourceName() then return end
+    screenUp = on == true
+    focus()
+end)
 
 --- Fetch the phone from the server and hand it to the UI. `slot` is the inventory slot just used.
 local function load(slot)
