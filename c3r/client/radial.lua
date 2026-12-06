@@ -1,5 +1,6 @@
 --[[
-    c3r — client: the G wheel. It opens on slices: Backup ▸ (any unit, or in a chase only air support), the
+    c3r — client: the G wheel. It opens on slices: Backup ▸ (any unit, or in a chase only air support), Partner ▸
+    (the officer's AI partner, client/partner.lua), the
     add-ons' (lwk_scene's Scene ▸, lwk_k9's K9 ▸), and what's at hand: Vehicle ▸ on foot at any car (search it, call
     a tow, run its plate, everyone out or back in), Felony stop ▸ from cover. A medic's: Medical ▸ at their vehicle,
     and Backup ▸. Sat in a car (the officer's own), or with no car at hand, it's titled Dispatch. A car that isn't stopped becomes a quiet stop first
@@ -64,9 +65,9 @@ local SERVICES = {
     { 'mechanic', 'Mechanic', 'wrench' }, { 'roadservice', 'Road service', 'wrench' },
     { 'animalrescue', 'Animal control', 'paw' }, { 'taxi', 'Taxi', 'car' }, { 'dot', 'DOT crew', 'wrench' },
 }
--- A medic's: police first (a free officer, else a patrol unit to stand by), and the services a scene might need.
+-- A medic's: police (a free player officer: there's no AI patrol unit), and the services a scene might need.
 local MEDIC_SERVICES = {
-    { 'cover', 'Police assistance', 'siren' }, { 'fire', 'Fire department', 'flame' }, { 'coroner', 'Coroner', 'file' },
+    { 'police', 'Police assistance', 'siren' }, { 'fire', 'Fire department', 'flame' }, { 'coroner', 'Coroner', 'file' },
     { 'mechanic', 'Mechanic', 'wrench' }, { 'dot', 'DOT crew', 'wrench' },
 }
 local function services() return OnPatrol() and SERVICES or MEDIC_SERVICES end
@@ -179,6 +180,12 @@ local function build(t)
     local chase = ChaseOn() and OnPatrol()
     list[#list + 1] = BACKUP
     lv.backup = { title = 'Backup', items = chase and backup_items(CHASE) or backup_items(services(), car and 'tow' or nil) }
+    if OnPatrol() and PartnerWheel then -- (the officer's AI partner: client/partner.lua)
+        local items, more = PartnerWheel()
+        list[#list + 1] = { label = 'Partner', icon = 'people', to = 'partner' }
+        lv.partner = { title = 'Partner', items = items }
+        for k, v in pairs(more) do lv[k] = v end
+    end
     if OnPatrol() then slice_roots(list) end -- (an officer's add-ons: Scene ▸, K9 ▸)
     return list, slice_levels(lv)
 end
@@ -266,6 +273,7 @@ RegisterNUICallback('radial', function(d, cb)
     if d.action == 'pa' then return PaAt(t.pa, d.arg) end
     if d.action == 'backup' then return CallBackup(d.arg) end
     if d.action == 'ems' then return EmsWheelAction(d.arg) end
+    if d.action:sub(1, 8) == 'partner:' then return PartnerOrder(d.action:sub(9), tonumber(d.arg)) end
     if not t.veh or not DoesEntityExist(t.veh) then return end
     if d.action == 'run_plate' then return TriggerServerEvent('c3r:runPlate', GetVehicleNumberPlateText(t.veh)) end
     if d.action == 'felony' then return PaCommand('felony') end

@@ -845,11 +845,11 @@ function ACT.frisk(s, o)
 end
 
 function ACT.search_car(s, o)
+    TriggerClientEvent('c3r:stop:task', s.src, 'search_car', o and o.net) -- (every time: whoever searches is seen to)
     if s.search_said then return found(s, 'Vehicle search', s.car_items, 8000) end -- (searched again: the same finds)
     s.search_said = true
     say(s, "I'm going to search the vehicle.", 'officer')
     if o then say(s, Dialogue.answer('search_car', o), o) end
-    TriggerClientEvent('c3r:stop:task', s.src, 'search_car', o and o.net)
     local consent = s.driver and s.driver.facts.consent
     note(s, ('Vehicle searched (%s)'):format(s.k9 and 'K9 alert, probable cause' or consent == 'yes' and 'with consent'
         or consent == 'no' and 'consent refused' or 'consent not asked'))
@@ -981,17 +981,30 @@ end
 ACT.warn = ending('warn', "I'm letting you off with a warning today.")
 ACT.release = ending('release', "You're free to go. Drive safe.") -- (on foot, or not pulled over: see ending)
 
+-- "Get out of here": over, whatever state it's in. Cuffs off everyone not in the back of a patrol car; every
+-- officer's game has its people run (client/stop.lua scram).
+function ACT.scram(s, o)
+    say(s, 'Get out of here! Go on, beat it!', 'officer')
+    local main = s.main or s
+    for _, p in pairs(main.occ) do if not p.seated_by then p.cuffed, p.escorted = nil, nil end end
+    note(s, 'Told to get out of here')
+    for _, src in ipairs(officers(s)) do TriggerClientEvent('c3r:stop:scram', src) end
+    finish(main.src, main.outcome or 'released')
+end
+
 local CAR_ACTS = { search_car = true, tow = true, felony = true } -- done at the car, not to a person
 -- Said, or written down: nobody is moved, so whoever's game has the person keeps them. Anything else moves them,
 -- and hands them to the acting officer's game first.
-local TALK = { greet = true, ask = true, licence = true, breath = true, drugs = true, cite = true, warn = true, release = true, shots = true, pulled = true,
+local TALK = { greet = true, ask = true, licence = true, breath = true, drugs = true, cite = true, warn = true, release = true, scram = true, shots = true, pulled = true,
                search_car = true, tow = true, felony = true }
 -- Shouted (the PA, or a felony stop's orders): heard from Config.PaRange. Everything else is said face to face.
 local SHOUTED = { exit = true, back = true, handsup = true, kneel = true, turn = true, stay = true, felony = true, shots = true, fel_out = true, fel_back = true, fel_kneel = true }
 local FELONY_ONLY = { felony = true, fel_out = true, fel_back = true, fel_kneel = true }
+-- What the officer's AI partner may be told to do (client/partner.lua): from beside them, not from beside the officer.
+local PARTNER_ACTS = { cuff = true, frisk = true, escort = true, seat = true, search_car = true }
 
--- target = the occupant's ped net id (the driver when missing)
-RegisterNetEvent('c3r:stop:act', function(action, arg, target, pa)
+-- target = the occupant's ped net id (the driver when missing); by = 'partner': the officer's AI partner does it
+RegisterNetEvent('c3r:stop:act', function(action, arg, target, pa, by)
     local src = source
     local s = Stops[src]
     local radio_tow = action == 'tow' and pa
@@ -1014,7 +1027,13 @@ RegisterNetEvent('c3r:stop:act', function(action, arg, target, pa)
     local far = them and them.spec.reach -- (a callout's `reach`: questions carry, the rest needs an officer beside them; 2 m: the menu's slack)
     if far and (action == 'greet' or action == 'ask') then range = math.max(range, far + 2.0) end
     if radio_tow then range = Config.CancelDistance end -- a tow asked for over the radio
-    if ent == 0 or dist(src, ent) > range then
+    local d = ent ~= 0 and dist(src, ent)
+    if by == 'partner' then -- (the partner beside them, and not off somewhere without the officer)
+        local p = PARTNER_ACTS[action] and not pa and not PartnerDown(src) and PartnerPed(src)
+        if not p or ent == 0 or #(GetEntityCoords(GetPlayerPed(src)) - GetEntityCoords(p)) > Config.CancelDistance then return end
+        d = #(GetEntityCoords(p) - GetEntityCoords(ent))
+    end
+    if ent == 0 or d > range then
         if radio_tow then TriggerClientEvent('c3r:stop:towRefused', src) end
         if far and ent ~= 0 then refuse(src, 'You need to be beside them for that.') end
         return
@@ -1137,6 +1156,7 @@ RegisterNetEvent('c3r:force', function(net)
     local ent = math.type(net) == 'integer' and NetworkGetEntityFromNetworkId(net) or 0
     if not IsOnDuty(src) or ent == 0 or dist(src, ent) > 45.0 then return end -- (a gun's reach: Config.PaRange, and a little)
     if GetEntityType(ent) == 1 and IsPedAPlayer(ent) then return end
+    if IsPartnerEnt(ent) then return end -- (an officer's AI partner, or the car they're in: server/partner.lua)
     if GetEntityType(ent) == 2 then
         for seat = -1, 6 do
             local ped = GetPedInVehicleSeat(ent, seat)
@@ -1326,13 +1346,20 @@ exports('k9Alert', function(src, where)
 end)
 
 -- A line for the officer's open incident from an add-on ("K9 apprehension"): c3r:note, the stop's report if on one.
-exports('note', function(src, text)
+-- Someone on the officer's stop (server/partner.lua: never their partner).
+function IsStopPerson(src, net)
+    local s = Stops[tonumber(src)]
+    return s ~= nil and s.occ[net] ~= nil
+end
+
+function NoteFor(src, text) -- (server/partner.lua too)
     src = tonumber(src)
     if not src or type(text) ~= 'string' or text == '' then return end
     local s = Stops[src]
     if s then return note(s, text:sub(1, 200)) end
     TriggerEvent('c3r:note', src, text:sub(1, 200))
-end)
+end
+exports('note', NoteFor)
 
 -- A warrant on someone's record, from a signed report or anything else. id = their record's.
 exports('issueWarrant', function(id, text)
@@ -1422,12 +1449,13 @@ exports('scanPlate', function(src, plate, cb)
 end)
 
 -- The vehicle menu's "Run plate": the record (made up now if it isn't on file) back to the officer's screen.
-RegisterNetEvent('c3r:runPlate', function(plate)
+-- quiet: no card (the AI partner's run: lwk_control's dispatcher reads it back instead)
+RegisterNetEvent('c3r:runPlate', function(plate, quiet)
     local src = source
     if not IsOnDuty(src) then return end
     LookupPlate(src, plate, function(v)
         if v then TriggerEvent('c3r:vehicleContact', src, v) end
-        TriggerClientEvent('c3r:plateResult', src, plate_key(plate), v)
+        if quiet ~= true then TriggerClientEvent('c3r:plateResult', src, plate_key(plate), v) end
     end, true)
 end)
 

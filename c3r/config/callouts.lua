@@ -7,6 +7,7 @@ Config.Callouts = {
     max_open = 2,           -- calls open at once
     min_distance = 400.0,   -- m: a new call is at least this far from the officer it's made near...
     max_distance = 2500.0,  -- ...and no further than this
+    apart = 200.0,          -- m: a new call is never this close to one already open
     expire = 60,            -- s a call nobody responds to stays open (includes offer_window)
     offer_window = 30,      -- s the offer card stays up
     recent = 3600,          -- s a unit gets other calls after taking one, or at least another version of it

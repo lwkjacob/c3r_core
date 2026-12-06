@@ -905,6 +905,9 @@ end)
 
 local TASKS = {}
 
+-- Who does the officer's half of a task: their AI partner when it was them told to (client/partner.lua), else the officer.
+local function doer(name, net) return PartnerDoer and PartnerDoer(name, net) or PlayerPedId() end
+
 -- Only the newest task for someone, on a live stop, may carry on after a wait: a newer task for them, or
 -- the stop ending (and drive_off taking over), makes an older one stop where it is.
 local function current(s, o, mine) return Stop == s and o.task == mine end
@@ -1035,7 +1038,7 @@ end
 local FRISK_GAP = 0.7 -- m in front of the officer they stand; tune if the hands miss
 function TASKS.frisk(s, o, mine)
     if IsPedInAnyVehicle(o.ped, false) or not load_dict('custom@police') then return end
-    local me = PlayerPedId()
+    local me = doer('frisk', o.net)
     o.following = false
     if o.escorted then DetachEntity(o.ped, true, false) o.escorted = false end
     local spot = GetOffsetFromEntityInWorldCoords(me, 0.0, FRISK_GAP, 0.0)
@@ -1062,8 +1065,8 @@ end
 -- the officer's own: the nearest door open, a look through it, the door shut
 local DOORS = { { 'door_dside_f', 0 }, { 'door_pside_f', 1 }, { 'door_dside_r', 2 }, { 'door_pside_r', 3 }, { 'boot', 5 } }
 local OFFICER_TASKS = { search_car = true }
-function TASKS.search_car(s)
-    local me = PlayerPedId()
+function TASKS.search_car(s, o)
+    local me = doer('search_car', o and o.net)
     if not DoesEntityExist(s.veh) or IsPedInAnyVehicle(me, false) then return end
     local pos, door, best = GetEntityCoords(me), nil, nil
     for _, d in ipairs(DOORS) do
@@ -1099,7 +1102,7 @@ end
 
 function TASKS.cuff(s, o, mine)
     if IsPedInAnyVehicle(o.ped, false) then return end
-    local me = PlayerPedId()
+    local me = doer('cuff', o.net)
     o.following = false
     if on_ground(o.ped) then -- down: the officer kneels and cuffs them where they lie
         Patients[o.ped] = nil -- (a prisoner now, not first aid's to hold, whoever's game held them)
@@ -1152,7 +1155,8 @@ function TASKS.escort(s, o)
     if not o.cuffed or IsPedInAnyVehicle(o.ped, false) then return end
     o.escorted = not o.escorted
     if o.escorted then
-        AttachEntityToEntity(o.ped, PlayerPedId(), 11816, ESCORT[1], ESCORT[2], 0.0, 0.0, 0.0, 0.0, false, false, false, false, 2, true)
+        o.escort_by, o.letting_go = doer('escort', o.net), nil -- (the partner's: the officer's hands stay free, see below)
+        AttachEntityToEntity(o.ped, o.escort_by, 11816, ESCORT[1], ESCORT[2], 0.0, 0.0, 0.0, 0.0, false, false, false, false, 2, true)
         cuffed_idle(o.ped) -- hands behind the back again: attaching can drop it
         Prompt('custody', 'info', 'Escorting', 'Walk them into the blue circle at a police station to book them, or put them in your car.', 7000)
     else
@@ -1170,8 +1174,10 @@ CreateThread(function()
     local holding = false
     while true do
         local escorting = false
-        for _, o in pairs(Stop and Stop.occ or {}) do escorting = escorting or (o.escorted and DoesEntityExist(o.ped)) end
         local me = PlayerPedId()
+        for _, o in pairs(Stop and Stop.occ or {}) do
+            escorting = escorting or (o.escorted and DoesEntityExist(o.ped) and (o.escort_by or me) == me)
+        end
         if escorting and not IsEntityPlayingAnim(me, HOLD[1], HOLD[2], 3) and load_dict(HOLD[1]) then
             TaskPlayAnim(me, HOLD[1], HOLD[2], 8.0, -8.0, -1, 49, HOLD[3], false, false, false)
             Wait(0)
@@ -1204,7 +1210,8 @@ local function patrol_car(s, me)
     for _, v in ipairs(GetGamePool('CVehicle')) do
         local last = GetLastPedInVehicleSeat(v, -1)
         if v ~= s.veh and GetVehicleClass(v) == 18 and not IsBackup(v) and (IsVehicleSeatFree(v, 1) or IsVehicleSeatFree(v, 2))
-            and IsVehicleSeatFree(v, -1) and GetEntitySpeed(v) < 1.0 and not (last ~= 0 and last ~= me and IsPedAPlayer(last)) then
+            and IsVehicleSeatFree(v, -1) and GetEntitySpeed(v) < 1.0
+            and not (last ~= 0 and last ~= me and last ~= PlayerPedId() and IsPedAPlayer(last)) then -- (me: the partner, seating them in the officer's)
             local d = #(GetEntityCoords(v) - at)
             if d < best_d then best, best_d = v, d end
         end
@@ -1216,7 +1223,7 @@ local function patrol_car(s, me)
 end
 
 function TASKS.seat(s, o)
-    local me = PlayerPedId()
+    local me = doer('seat', o.net)
     local car = patrol_car(s, me)
     local seat = car and ((IsVehicleSeatFree(car, 1) and 1) or (IsVehicleSeatFree(car, 2) and 2))
     if not seat then
@@ -1973,6 +1980,31 @@ local function drive_off(s)
     SetVehicleIndicatorLights(s.veh, 1, false)
 end
 
+-- "Get out of here" (Orders): whatever they were doing, everyone this game has who isn't in the back of a patrol
+-- car is let go of, uncuffed, out of the car and running from the officer. A callout's people too.
+local function scram(s)
+    if DoesEntityExist(s.veh) and s.locked then s.locked = false SetVehicleDoorsLocked(s.veh, 1) end
+    local going = {}
+    for net, o in pairs(s.occ) do
+        if not (Custody[net] or o.transported or o.away) and DoesEntityExist(o.ped) and not IsEntityDead(o.ped) and control(o.ped) then
+            if o.felony then DropFelonyPose(o) end
+            if o.escorted then DetachEntity(o.ped, true, false) end
+            SetEnableHandcuffs(o.ped, false)
+            ClearPedTasks(o.ped) -- (the cuffed idle, sitting, hands up)
+            o.cuffed, o.escorted, o.felony, o.callout, o.task = false, false, nil, nil, nil -- (free_ped: let go, not kept)
+            if IsPedInAnyVehicle(o.ped, false) then TaskLeaveVehicle(o.ped, GetVehiclePedIsIn(o.ped, false), 256) end
+            going[#going + 1] = o
+        end
+    end
+    wait_until(4000, function()
+        for _, o in ipairs(going) do if DoesEntityExist(o.ped) and IsPedInAnyVehicle(o.ped, false) then return false end end
+        return true
+    end)
+    for _, o in ipairs(going) do CreateThread(function() RunFrom(o.ped, PlayerPedId()) end) end
+end
+
+RegisterNetEvent('c3r:stop:scram', function() if Stop then Stop.scram = true end end)
+
 -- ─── the ID card ─────────────────────────────────────────────────────────────
 -- Shown top right for 15 s when handed over; Backspace hides and shows it again until the stop ends.
 
@@ -2039,7 +2071,8 @@ RegisterNetEvent('c3r:stop:ended', function(outcome)
     -- 'fled': lwk_npcai already has them running, or they got away from a chase; don't hand them a calm
     -- drive-off on top of that (one who got away on foot: the others still go)
     if s then CreateThread(function()
-        if not s.assist and (outcome ~= 'fled' or s.lost_on_foot) then drive_off(s) end -- (helping: the car was never ours)
+        if s.scram then scram(s)
+        elseif not s.assist and (outcome ~= 'fled' or s.lost_on_foot) then drive_off(s) end -- (helping: the car was never ours)
         let_go(s)
     end) end
     if outcome == 'cancelled' and s and s.assist then
@@ -2478,7 +2511,8 @@ RegisterNetEvent('c3r:tow:retry', function(net)
 end)
 
 -- ─── force delete ─────────────────────────────────────────────────────────────
--- /fdp, /fdv: when something's stuck. On duty, nearest within 8 m, or what your gun's on; never a player or their car.
+-- /fdp, /fdv: when something's stuck. On duty, nearest within 8 m, or what your gun's on; never a player or their car,
+-- nor an officer's AI partner (client/partner.lua) or the car they're sat in.
 
 local function nearest_in(pool, keep)
     local at, best, best_d = GetEntityCoords(PlayerPedId()), nil, 8.0
@@ -2504,7 +2538,10 @@ end
 
 RegisterCommand('fdp', function()
     local me = PlayerPedId()
-    local ped = AimedPed() or nearest_in('CPed', function(p) return p ~= me and not IsPedAPlayer(p) end)
+    local function keep(p) return p ~= me and not IsPedAPlayer(p) and not IsPartner(p) end -- (an officer's partner stays)
+    local aimed = AimedPed()
+    if aimed and IsPartner(aimed) then return Prompt('stop', 'info', 'Partner', "An officer's partner can't be removed: dismiss them.", 3000) end
+    local ped = aimed or nearest_in('CPed', keep)
     if not ped then return Prompt('stop', 'info', 'Nobody close', 'Nobody within 8 m to remove.', 3000) end
     force_delete(ped)
 end, false)
@@ -2513,7 +2550,7 @@ RegisterCommand('fdv', function()
     local veh = nearest_in('CVehicle', function(v)
         for seat = -1, GetVehicleMaxNumberOfPassengers(v) - 1 do
             local p = GetPedInVehicleSeat(v, seat)
-            if p ~= 0 and IsPedAPlayer(p) then return false end
+            if p ~= 0 and (IsPedAPlayer(p) or IsPartner(p)) then return false end -- (a player's, or a partner's ride)
         end
         return true
     end)

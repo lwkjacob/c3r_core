@@ -136,11 +136,13 @@ local function expire_mode()
     if mode ~= 'normal' and GetGameTimer() > mode_until then set_mode('normal') end
 end
 
+-- -> false when the intent says it did nothing (the plate check's cooldown), else true
 local function run(intent, ctx)
     log('-> %s %s', intent.id, json.encode(ctx))
     local ok, err = pcall(intent.run, ctx)
     if not ok then print(('[lwk_control] intent %s errored: %s'):format(intent.id, tostring(err))) end
     TriggerEvent('lwk_control:ran', intent.id, ctx) -- lets other resources (lwk_mdt) log what was done
+    return ok and err ~= false
 end
 
 -- Each command replies on its own; the voice queue plays the replies back to back.
@@ -622,8 +624,7 @@ exports('run', function(id, ctx)
         if it.id == id then
             ctx = type(ctx) == 'table' and ctx or {}
             ctx.verb, ctx.text = ctx.verb or it.verb, ctx.text or ''
-            run(it, ctx)
-            return true
+            return run(it, ctx) -- (false: it did nothing, c3r's partner shows the plate card instead)
         end
     end
     return false

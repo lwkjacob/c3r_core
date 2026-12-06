@@ -66,7 +66,7 @@ local function report()
 end
 ReportBackup = report
 
--- A pursuit car or the helicopter within dist of p: the suspect isn't "lost" while backup is on them (stop.lua).
+-- A pursuit car, the helicopter or the officer's partner within dist of p: the suspect isn't "lost" while backup is on them (stop.lua).
 function BackupOnTarget(p, dist)
     for _, u in pairs(units) do
         if (u.kind == 'pursuit' or u.kind == 'air') and u.state ~= 'leaving' and u.veh and DoesEntityExist(u.veh)
@@ -74,7 +74,7 @@ function BackupOnTarget(p, dist)
             return true
         end
     end
-    return false
+    return PartnerNear ~= nil and PartnerNear(p, dist) -- (the officer's own partner on them: client/partner.lua)
 end
 
 -- ─── models and places ────────────────────────────────────────────────────────
@@ -694,21 +694,6 @@ function JOB.taxi(u, at)
     if aboard then TriggerServerEvent('c3r:callout:service', 'taxi', GetEntityCoords(u.veh)) end
 end
 
--- Cover: parks behind the officer's car, lights on, siren muted; one officer stands by.
-function JOB.cover(u, at, started_on)
-    local p = u.crew[1]
-    TaskLeaveVehicle(p, u.veh, 0)
-    wait_until(5000, function() return not IsPedInAnyVehicle(p, false) end)
-    TaskStartScenarioInPlace(p, 'WORLD_HUMAN_COP_IDLES', 0, true)
-    local ends = GetGameTimer() + B.cover_minutes * 60000
-    local stop_gone
-    wait_until(B.cover_minutes * 60000, function()
-        if not alive(u) or GetGameTimer() > ends or #(GetEntityCoords(u.veh) - pos()) > 200.0 then return true end
-        if started_on and Stop ~= started_on then stop_gone = stop_gone or GetGameTimer() end
-        return stop_gone and GetGameTimer() - stop_gone > 30000
-    end)
-end
-
 -- The tow: the stop's car (the server notes it, from up to the stop's own range), else the nearest car on its own.
 -- The same rule as lwk_control's spoken "tow truck en route for the ..." (see the towTarget export).
 local function tow_target()
@@ -781,7 +766,7 @@ local function send_unit(kind, def, at, started_on)
             u.state = 'working'
             local done = false
             CreateThread(function() JOB[kind](u, at, started_on) done = true end)
-            wait_until(kind == 'cover' and (B.cover_minutes * 60000 + 5000) or B.job_timeout * 1000, function() return done or not alive(u) end)
+            wait_until(B.job_timeout * 1000, function() return done or not alive(u) end)
         end
         leave(u)
     end)
@@ -791,19 +776,19 @@ end
 local asked = nil -- help asked of the other service's players first (server/ems.lua): { kind, at, started_on }
 
 local function medic() return LocalPlayer.state.c3rService == 'ambulance' end
--- Asked of players first: an officer's ambulance, a medic's police (a patrol unit to stand by, the AI fallback).
+-- Asked of players: an officer's ambulance (the AI crew if none takes it), a medic's police (player officers only: there's
+-- no AI cover unit). 'cover' is only that medic's request now.
 local function asks_players(kind) return (kind == 'ambulance' and not medic()) or (kind == 'cover' and medic()) end
 
 local function request(kind)
     if not on_duty() then return false, 'off_duty' end
     if kind == 'police' and medic() then kind = 'cover' end -- (a medic asking for police wants help on scene, not a transport)
     if not KINDS[kind] then return false, 'not_available' end
-    -- No AI patrol cars (they weren't up to it): an officer's own cover never comes; a medic's goes to player officers only.
-    if kind == 'cover' and not medic() then return false, 'not_available' end
+    if kind == 'cover' and not medic() then return false, 'not_available' end -- (no AI cover unit)
     if kind == 'tow' then return request_tow() end
     if active(kind) or (asked and asked.kind == kind) then return false, 'already_en_route' end
     local def = B.units[kind]
-    if not def or not models_ok(def) then return false, 'not_available' end
+    if kind ~= 'cover' and (not def or not models_ok(def)) then return false, 'not_available' end
     local why = CHECK[kind] and CHECK[kind]()
     if why then return false, why end
     local at = scene()
@@ -1144,6 +1129,7 @@ end
 -- On its way or at work: the wheels offer "Cancel ..." instead. (A tow can't be called back.)
 function BackupActive(kind)
     if kind == 'tow' then return TowPending() or GetGameTimer() - tow_asked < 15000 end
+    if kind == 'police' and medic() then kind = 'cover' end -- (a medic's police: see request)
     if asked and asked.kind == kind then return true end
     return active(kind) ~= nil
 end

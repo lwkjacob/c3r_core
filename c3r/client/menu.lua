@@ -273,7 +273,7 @@ CreateThread(function()
 end)
 
 -- action: greet | ask (arg = question id) | licence | breath | drugs | sobriety | frisk | search_car | exit | back |
--- follow | stay | handsup | cuff | uncuff | escort | seat | unseat | tow | warn | cite | release
+-- follow | stay | handsup | cuff | uncuff | escort | seat | unseat | tow | warn | cite | release | scram
 RegisterNUICallback('pick', function(d, cb)
     cb({})
     local o = target

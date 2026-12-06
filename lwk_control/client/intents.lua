@@ -160,24 +160,6 @@ for _, s in ipairs(SERVICES) do
     })
 end
 
--- A cover unit: one patrol car to stand by at the scene (c3r's kind 'cover', beyond the contract's services).
-AddIntent({
-    id = 'request_cover', verb = 'request',
-    say = { 'cover unit', 'cover car', 'cover', 'another unit', 'second unit' },
-    run = function()
-        local dispatched, reason = Pd('requestService', 'cover')
-        if not dispatched then return Reply('unable', '~r~Unable to send a cover unit: ' .. reason_text(reason)) end
-        en_route_reply('units_en_route_to', 'units_en_route', 'Copy, cover unit en route')
-    end,
-})
-AddIntent({
-    id = 'cancel_cover', verb = 'cancel',
-    say = { 'cover unit', 'cover car', 'cover' },
-    run = function()
-        local ok, reason = Pd('cancelService', 'cover')
-        if not ok then Reply('unable', '~r~Unable: ' .. reason_text(reason)) else Reply('cancelled') end
-    end,
-})
 
 -- ─── shift ────────────────────────────────────────────────────────────────────
 
@@ -289,18 +271,20 @@ end, false)
 
 -- ─── checks ───────────────────────────────────────────────────────────────────
 
+-- -> false when it's too soon after the last one (nothing sent)
 function RunPlateCheck(plate)
     local now = GetGameTimer()
-    if now < State.plate_cooldown_until then return end
+    if now < State.plate_cooldown_until then return false end
     State.plate_cooldown_until = now + Config.PlateCooldownMs
     TriggerServerEvent('lwk_control:plateCheck', plate)
+    return true
 end
 
 AddIntent({
     id = 'plate_check', slot = 'plate',
     say = { 'plate', 'plate check', 'run plate', 'run the plate', 'run that plate', 'run a plate',
             'check the plate', 'ten twenty eight' },
-    run = function(ctx) RunPlateCheck(ctx.plate) end,
+    run = function(ctx) return RunPlateCheck(ctx.plate) end,
 })
 
 AddIntent({
@@ -313,6 +297,17 @@ AddIntent({
     end,
 })
 
+-- A medic asking for police assistance (an officer on duty gets the request; c3r has no AI cover unit for officers).
+AddIntent({
+    id = 'request_cover', verb = 'request',
+    say = { 'cover unit', 'cover car', 'cover', 'another unit', 'second unit' },
+    run = function()
+        local dispatched, reason = Pd('requestService', 'cover')
+        if not dispatched then return Reply('unable', '~r~Unable: ' .. reason_text(reason)) end
+        en_route_reply('units_en_route_to', 'units_en_route', 'Copy, an officer is on the way')
+    end,
+})
+
 -- ─── pursuit ──────────────────────────────────────────────────────────────────
 
 local PURSUIT_BY_CODE = { 'light', 'medium', 'heavy' }
@@ -320,9 +315,6 @@ local PURSUIT_BY_CODE = { 'light', 'medium', 'heavy' }
 local function pursuit_backup(unit)
     local dispatched, reason = Pd('requestPursuitBackup', unit)
     if not dispatched then return Reply('unable', '~r~Unable: ' .. reason_text(reason)) end
-    if reason == 'cover' then -- no chase on: c3r sent a cover unit instead
-        return en_route_reply('units_en_route_to', 'units_en_route', 'Copy, cover unit en route')
-    end
     local key = unit == 'air' and 'air_en_route' or 'units_en_route'
     en_route_reply(key .. '_to', key, 'Copy, ' .. unit .. ' units en route')
 end
@@ -596,3 +588,29 @@ AddIntent({
             'repeat the return', 'repeat' },
     run = function() RepeatLast() end,
 })
+
+-- ─── the officer's AI partner (c3r's partnerOrder) ──────────────────────────
+-- Said to the partner, not dispatch: no reply over the radio, c3r shows what they did (or why not).
+
+local function partner(id, order, say)
+    AddIntent({ id = id, say = say, run = function()
+        local _, err = Pd('partnerOrder', order)
+        if err and GetResourceState('c3r') ~= 'started' then Reply('unable', '~r~Unable: ' .. reason_text(err)) end
+    end })
+end
+partner('partner_request', 'request', { 'send me a partner', 'i need a partner', 'request a partner', 'partner ride with me' })
+partner('partner_follow', 'follow', { 'partner follow me', 'partner on me', 'partner with me', 'partner come with me' })
+partner('partner_hold', 'hold', { 'partner hold', 'partner hold here', 'partner hold position', 'partner stay here', 'partner stay' })
+partner('partner_in', 'in', { 'partner get in', 'partner get in the car', 'partner in the car', 'partner mount up' })
+partner('partner_cuff', 'cuff', { 'partner cuff him', 'partner cuff her', 'partner cuff them', 'partner cuff', 'partner arrest him',
+                                 'partner arrest her', 'partner put him in cuffs', 'partner put her in cuffs' })
+partner('partner_frisk', 'frisk', { 'partner frisk him', 'partner frisk her', 'partner pat him down', 'partner pat her down',
+                                   'partner search him', 'partner search her' })
+partner('partner_search', 'search_car', { 'partner search the car', 'partner search the vehicle', 'partner search it' })
+partner('partner_escort', 'escort', { 'partner escort him', 'partner escort her', 'partner grab him', 'partner grab her' })
+partner('partner_seat', 'seat', { 'partner put him in the car', 'partner put her in the car', 'partner put him in the back',
+                                 'partner put her in the back', 'partner seat him', 'partner seat her' })
+partner('partner_chase', 'chase', { 'partner get him', 'partner get her', 'partner chase him', 'partner chase her', 'partner go get him',
+                                   'partner go get her', 'partner after him', 'partner after her' })
+partner('partner_holster', 'holster', { 'partner holster', 'partner stand down', 'partner weapons down', 'partner put it away' })
+partner('partner_dismiss', 'dismiss', { 'partner dismissed', 'partner you are dismissed', 'partner go home' })

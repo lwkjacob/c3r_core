@@ -1627,7 +1627,7 @@
             cuffed ? { label: 'Custody', icon: 'cuffs', to: 'custody', desc: 'Escort them, seat them in your car, or uncuff them.' }
                    : { label: 'Handcuffing', icon: 'cuffs', action: 'cuff', off: out ? '' : 'Get them out first',
                        desc: 'Arrest them. They may not go quietly.' },
-            cuffed ? null : { label: 'Orders', icon: 'hand', to: 'orders', desc: 'Out of the car, back in, follow, hands up, free to go.' },
+            { label: 'Orders', icon: 'hand', to: 'orders', desc: cuffed ? 'Get out of here.' : 'Out of the car, back in, follow, hands up, free to go, get out of here.' },
             cuffed ? null : { label: 'Issue Violation', icon: 'ticket', to: 'outcome', desc: 'A warning or a ticket.' },
             { label: 'Backup', icon: 'radio', to: 'backup', desc: 'Call a unit to the scene through dispatch.' },
         ].filter(Boolean) };
@@ -1649,15 +1649,16 @@
               desc: 'Eyes, walk-and-turn, one-leg stand.' },
         ] };
         if (at === 'orders') return { title: 'Orders', items: [
-            seated ? { label: 'Get out', icon: 'out', action: 'unseat', desc: 'Order them out of the vehicle.' }
+            cuffed ? null : seated ? { label: 'Get out', icon: 'out', action: 'unseat', desc: 'Order them out of the vehicle.' }
                 : s.foot ? null
                 : out ? { label: 'Back in vehicle', icon: 'in', action: 'back', desc: 'Send them back to their seat.' }
                 : { label: 'Get out', icon: 'out', action: 'exit', desc: 'Order them out of the vehicle.' },
-            s.following ? { label: 'Stay here', icon: 'hand', action: 'stay', desc: 'Stop them following you.' }
+            cuffed ? null : s.following ? { label: 'Stay here', icon: 'hand', action: 'stay', desc: 'Stop them following you.' }
                         : { label: 'Follow me', icon: 'follow', action: 'follow', off: out ? '' : 'Get them out first',
                             desc: 'Have them walk with you.' },
-            { label: 'Hands up', icon: 'handsup', action: 'handsup', desc: 'Order them to show their hands.' },
-            { label: 'Free to go', icon: 'wave', action: 'release', desc: 'End the stop. They go on their way.' },
+            cuffed ? null : { label: 'Hands up', icon: 'handsup', action: 'handsup', desc: 'Order them to show their hands.' },
+            cuffed ? null : { label: 'Free to go', icon: 'wave', action: 'release', desc: 'End the stop. They go on their way.' },
+            { label: 'Get out of here', icon: 'walk', action: 'scram', desc: 'Ends it, whatever state they are in. Cuffs off, everyone runs.' },
         ].filter(Boolean) };
         if (at === 'custody') return { title: 'Custody', items: [
             seated ? { label: 'Take out', icon: 'out', action: 'unseat', desc: 'Out of the back of your car.' }

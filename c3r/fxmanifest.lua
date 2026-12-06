@@ -31,6 +31,7 @@ server_scripts {
     'server/dialogue.lua',
     'server/main.lua',
     'server/stops.lua',
+    'server/partner.lua',
     'server/callouts.lua',
     'server/ems_body.lua',
     'server/ems.lua',
@@ -56,6 +57,8 @@ client_scripts {
     'client/ems.lua',
     'client/callouts.lua',
     'client/presence.lua',
+    'client/partner_rules.lua',
+    'client/partner.lua',
 }
 
 -- stream/: c3r_gurney (the ambulance stretcher, c3r/models/build_gurney.py), and the custom@ animations

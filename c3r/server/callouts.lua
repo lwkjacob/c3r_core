@@ -1281,8 +1281,16 @@ function Callouts.create(near, only, story, service, tasking)
     service = (near and ServiceOf(near)) or service or 'police'
     local officers = near and { near } or on_duty_players(service)
     if not officers[1] then return nil, 'nobody_on_duty' end
-    local used = {}
-    for _, inc in pairs(Open) do used[inc.def.id .. ':' .. inc.loc_index] = true end
+    local used, taken = {}, {}
+    for _, inc in pairs(Open) do
+        used[inc.def.id .. ':' .. inc.loc_index] = true
+        taken[#taken + 1] = inc.loc.at
+    end
+    -- (two calls on one street, say a store robbery and an arrest warrant both on West Mirror Drive: never at once)
+    local function crowded(at)
+        for _, t in ipairs(taken) do if #(at - t) < (c.apart or 200.0) then return true end end
+        return false
+    end
     local options = {}
     for _, def in ipairs(DefList) do
         local kind = not only and def.enabled ~= false and (def.service or 'police') == service
@@ -1292,7 +1300,7 @@ function Callouts.create(near, only, story, service, tasking)
             local wanted
             for _, s in ipairs(story and def.story_list or {}) do if s.id == story then wanted = s end end
             for i, l in ipairs(def.locations) do
-                if not used[def.id .. ':' .. i] and playable(def, l, wanted) then
+                if not used[def.id .. ':' .. i] and (only or not crowded(l.at)) and playable(def, l, wanted) then
                     for _, src in ipairs(officers) do
                         local d = #(pos(src) - l.at)
                         if d < nearest_d then nearest, nearest_d = i, d end
