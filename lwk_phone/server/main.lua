@@ -33,6 +33,13 @@ local LIMITS = {
     ['share.send']     = { 5, 0.5 },
     ['transfer.check'] = { 4, 0.05 },   -- each one reads through another phone's tables
     ['transfer.run']   = { 2, 0.02 },
+    ['msg.send']       = { 10, 1 },     -- a database row each
+    ['shade.send']     = { 10, 1 },
+    ['shade.join']     = { 4, 0.2 },
+    ['follow']         = { 6, 0.5 },
+    ['live.start']     = { 2, 0.05 },   -- each one reloads Lumen on every phone
+    ['live.stop']      = { 2, 0.05 },
+    ['live.say']       = { 5, 1 },
 }
 
 local function allowed(src, name)

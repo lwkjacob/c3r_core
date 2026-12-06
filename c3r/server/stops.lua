@@ -1150,6 +1150,19 @@ RegisterNetEvent('c3r:staged:pick', function(veh_net, people, info)
     log('staged for %d: %s (%s)', src, plate, gen.truth.secret)
 end)
 
+local BackupNoteAt, BackupNets = {}, {} -- (the officer's backup units: see c3r:backup:units)
+
+-- What /fdp and /fdv may remove: the game's own traffic and people, or what c3r made (a stop's, a staged car, a call's,
+-- an officer's backup). Anything else a script spawned (a player's own car, a shop's NPC, another resource's prop) stays.
+-- Only the server's own records count: a client can tag a state bag on whatever its game owns.
+local AMBIENT = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true } -- (population types: random / ambient)
+local function removable(ent, net)
+    if AMBIENT[GetEntityPopulationType(ent)] then return true end
+    if Staged[net] or ByVehicle[net] or ByVehicle['ped:' .. net] or stop_of(net) or Callouts.owns(net) then return true end
+    for _, list in pairs(BackupNets) do for _, e in ipairs(list) do if e == ent then return true end end end
+    return false
+end
+
 -- /fdp, /fdv (client/stop.lua): something stuck, gone. On duty, within reach, never a player or their car.
 RegisterNetEvent('c3r:force', function(net)
     local src = source
@@ -1157,6 +1170,9 @@ RegisterNetEvent('c3r:force', function(net)
     if not IsOnDuty(src) or ent == 0 or dist(src, ent) > 45.0 then return end -- (a gun's reach: Config.PaRange, and a little)
     if GetEntityType(ent) == 1 and IsPedAPlayer(ent) then return end
     if IsPartnerEnt(ent) then return end -- (an officer's AI partner, or the car they're in: server/partner.lua)
+    if not removable(ent, net) then
+        return TriggerClientEvent('c3r:stop:refused', src, "That isn't traffic or part of a call: it can't be removed.")
+    end
     if GetEntityType(ent) == 2 then
         for seat = -1, 6 do
             local ped = GetPedInVehicleSeat(ent, seat)
@@ -1175,7 +1191,6 @@ local BACKUP_LABEL = { ambulance = 'ambulance', police = 'prisoner transport', t
                        fire = 'fire department', mechanic = 'mechanic', roadservice = 'road service',
                        animalrescue = 'animal control', taxi = 'taxi', cover = 'cover unit', dot = 'DOT crew',
                        light = 'pursuit units', medium = 'pursuit units', heavy = 'pursuit units', air = 'air unit' }
-local BackupNoteAt, BackupNets = {}, {}
 
 -- what: 'requested' (kind) | 'transported' (count) | 'treated' (count) | 'removed' (count) | 'repaired' |
 -- 'hospital' (count) | 'pronounced' (count) | 'revived' | 'stabilised' (the medical wheel's, as kind 'ambulance')
@@ -1205,7 +1220,8 @@ RegisterNetEvent('c3r:backup:units', function(nets)
     local list = {}
     for i = 1, math.min(#nets, 60) do
         local ent = math.type(nets[i]) == 'integer' and NetworkGetEntityFromNetworkId(nets[i]) or 0
-        if ent ~= 0 and DoesEntityExist(ent) and NetworkGetEntityOwner(ent) == src and not IsPedAPlayer(ent) then
+        if ent ~= 0 and DoesEntityExist(ent) and NetworkGetEntityOwner(ent) == src and not IsPedAPlayer(ent)
+            and NetworkGetFirstEntityOwner(ent) == src then -- (their game made it: not just a car it happens to own now)
             list[#list + 1] = ent
         end
     end

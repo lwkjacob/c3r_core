@@ -931,7 +931,8 @@ function Gen.lua(doc, credit)
     local names = {}
     for _, s in ipairs(list(doc.stories)) do names[#names + 1] = ('%s (weight %s)'):format(s.id, n(s.weight or 1)) end
     add('--[[')
-    add('    c3r callout: ' .. tostring(doc.name):upper():gsub('%]%]', '] ]') .. '.')
+    -- (inside a --[[ ]] comment: no ] at all, or a name like "]]]" closes it and the rest runs as code)
+    add('    c3r callout: ' .. tostring(doc.name):upper():gsub('[%]%c]', '') .. '.')
     add('    Made with ' .. (credit or 'LWK Callout Creator, BY LWK DEVELOPMENT') .. '. Stories: ' .. table.concat(names, ', ') .. '.')
     add('    Points per location: place them in the creator, or with /c3rplace ' .. doc.id .. ' in game.')
     add(']]')

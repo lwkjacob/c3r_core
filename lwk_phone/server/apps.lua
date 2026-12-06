@@ -366,7 +366,7 @@ CreateThread(function()
         Wait(Config.crypto.tickSeconds * 1000)
         local prices = {}
         for _, c in ipairs(coins) do
-            c.price = math.max(0.0001, c.price * (1 + (math.random() - 0.49) * 0.02))
+            c.price = math.max(0.0001, c.price * (1 + (math.random() - 0.5) * 0.02))
             table.remove(c.hist, 1)
             c.hist[#c.hist + 1] = c.price
             prices[c.id] = c.price

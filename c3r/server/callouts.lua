@@ -803,12 +803,15 @@ local function make_record(inc, spec)
 end
 
 -- Server-made entities exist at once but get a net id once a game near them has made them: wait for it.
+local Made = {} -- [net] = true: every person, car and prop a call made, while it's in the world (after the call too)
 local function net_of(ent)
     local deadline = GetGameTimer() + 5000
     while (ent == 0 or not DoesEntityExist(ent) or NetworkGetNetworkIdFromEntity(ent) == 0) and GetGameTimer() < deadline do Wait(50) end
     local net = ent ~= 0 and DoesEntityExist(ent) and NetworkGetNetworkIdFromEntity(ent) or 0
+    if net ~= 0 then Made[net] = true end
     return net ~= 0 and net or nil
 end
+AddEventHandler('entityRemoved', function(ent) Made[NetworkGetNetworkIdFromEntity(ent)] = nil end)
 
 local function copy(t) local o = {} for k, v in pairs(t or {}) do o[k] = v end return o end
 
@@ -1190,6 +1193,9 @@ function Callouts.person(net)
     local p = ByNet[net]
     return p and p.inc.state == 'open' and p or nil
 end
+
+-- Made by a call (a person, car or prop, open or left behind): /fdp and /fdv may remove it (stops.lua).
+function Callouts.owns(net) return Made[net] == true or ByNet[net] ~= nil end
 
 -- An officer started talking to them (s = their contact).
 -- An officer beside someone who's shooting, telling them to drop it: the story decides ('hail', person, src).

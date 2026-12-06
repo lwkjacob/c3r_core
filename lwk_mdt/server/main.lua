@@ -143,6 +143,16 @@ local function medic(src)
     local ok, service = pcall(function() return exports.c3r:getService(src) end)
     return ok and service == 'ambulance'
 end
+-- On one of Config.AllowedServices in c3r: the CAD's police / EMS side. Anyone else gets only the Citizen Portal (the
+-- page decides that too, but a player's game can send any request).
+local function on_service(src)
+    local ok, service = pcall(function() return exports.c3r:getService(src) end)
+    if not ok or not service then return false end
+    for _, s in ipairs(Config.AllowedServices) do
+        if tostring(service):lower() == s:lower() then return true end
+    end
+    return false
+end
 local function can_edit(src, inc) -- (units who joined a callout can add to its report too)
     if inc.author == license(src) or supervisor(src) then return true end
     for _, l in ipairs(inc.assist or {}) do if l == license(src) then return true end end
@@ -540,12 +550,13 @@ local Units = {} -- [src] = { code, shown, since }
 RegisterNetEvent('lwk_mdt:unit', function(on_duty, cs, code)
     local src = source
     if type(cs) == 'string' then Callsign[src] = signed_on(src) or cs:sub(1, 20) end
-    if on_duty ~= true then Units[src] = nil return end
+    if on_duty ~= true or not on_service(src) then Units[src] = nil return end
     Units[src] = Units[src] or { since = os.time() }
     Units[src].code = type(code) == 'string' and code:sub(1, 8) or nil
 end)
 
 AddEventHandler('playerDropped', function() Units[source] = nil end)
+AddEventHandler('c3r:duty', function(src, on) if not on then Units[src] = nil end end) -- (off shift: off the board now)
 
 local CODE_STATUS = { ['10-8'] = 'AVL', ['10-6'] = 'BUSY', ['10-97'] = 'ONSC' }
 
@@ -1223,6 +1234,7 @@ AddEventHandler('playerDropped', function() Last911[source] = nil end)
 local POLICE_ONLY = { vehicle = true, owner = true, stats = true, attach = true, writeUp = true }
 local function handler(src, name)
     if type(name) ~= 'string' or not H[name] or (POLICE_ONLY[name] and medic(src)) then return nil end
+    if not name:find('^civ') and name ~= 'charges' and not on_service(src) then return nil end -- (off shift: the portal)
     return H[name]
 end
 

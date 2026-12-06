@@ -39,7 +39,10 @@ Config = {
     },
 
     -- Video and live streams travel player-to-player over WebRTC. Direct routes often fail
-    -- across home networks, so add a TURN server here for reliable video.
+    -- across home networks, so add a TURN server here for reliable video. A direct route shows each
+    -- end the other's IP address, so Lumen live streams (open to anyone) stay off until this has a
+    -- turn: server and iceTransportPolicy = 'relay', e.g.
+    -- rtc = { iceTransportPolicy = 'relay', iceServers = { { urls = 'turn:turn.example.com:3478', username = 'u', credential = 'p' } } },
     rtc = { iceServers = { { urls = 'stun:stun.l.google.com:19302' } } },
 
     -- Photo, video and audio hosting ------------------------------------------------------

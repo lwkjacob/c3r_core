@@ -58,8 +58,10 @@ local function notify(src, key) TriggerClientEvent('lwk_stopstick:notify', src, 
 local function debug(...) if Config.Debug then print('[lwk_stopstick]', ...) end end
 
 -- ---------------------------------------------------------------- holding state (replicated: everyone draws the props)
-local function hold(src) return Player(src).state.stopstick end
-local function setHold(src, v) Player(src).state:set('stopstick', v, true) end
+-- The server's own copy decides; the state bag is only for drawing (a player's game can write its own bag).
+local Holding = {} -- [src] = { s = 'carry' | 'cord', id }
+local function hold(src) return Holding[src] end
+local function setHold(src, v) Holding[src] = v Player(src).state:set('stopstick', v, true) end
 
 local function nearVehicle(src, net)
     local veh = net and NetworkGetEntityFromNetworkId(net) or 0
@@ -156,7 +158,7 @@ end
 RegisterNetEvent('lwk_stopstick:throw', function(from, to)
     local src = source
     local h = hold(src)
-    if not h or h.s ~= 'carry' or busy(src, 800) then return end
+    if not h or h.s ~= 'carry' or busy(src, 800) or not allowed(src) then return end
     local ped = GetPlayerPed(src)
     local me = GetEntityCoords(ped)
     from, to = vec3(from.x, from.y, from.z), vec3(to.x, to.y, to.z)
@@ -275,7 +277,7 @@ AddEventHandler('playerDropped', function()
     for id, s in pairs(sticks) do
         if s.owner == src then remove(id) end -- nobody left to pull it out of the lane
     end
-    last[src] = nil
+    last[src], Holding[src] = nil, nil
 end)
 
 CreateThread(function() -- sticks nobody holds the cord of are cleared after Config.Despawn

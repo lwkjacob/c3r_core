@@ -127,16 +127,32 @@ end
 
 local function pos_of(id) return GetEntityCoords(GetPlayerPed(id)) end
 
+-- With c3r running, only someone on duty in it is a unit (a player's game can send this event). Without it, the
+-- client's own duty adapter decides.
+local function on_duty_srv(src)
+    if GetResourceState('c3r') ~= 'started' then return true end
+    local ok, service = pcall(function() return exports.c3r:getService(src) end)
+    return ok and service ~= nil
+end
+
 RegisterNetEvent('lwk_control:unit', function(on_duty, callsign)
     local src = source
-    local now = on_duty == true and (type(callsign) == 'string' and callsign:sub(1, 20) or '') or nil
+    local now = on_duty == true and on_duty_srv(src) and (type(callsign) == 'string' and callsign:sub(1, 20) or '') or nil
     if Units[src] == now then return end
     Units[src] = now
     TriggerClientEvent('lwk_control:units', -1, units_list())
 end)
 
+-- Off duty in c3r: off the list now (not only when their game next says so).
+AddEventHandler('c3r:duty', function(src, on)
+    if on or not Units[src] then return end
+    Units[src] = nil
+    TriggerClientEvent('lwk_control:units', -1, units_list())
+end)
+
 RegisterNetEvent('lwk_control:nearestUnit', function()
     local src = source
+    if not Units[src] then return TriggerClientEvent('lwk_control:nearestResult', src, nil) end -- (units only)
     local me = pos_of(src)
     local best, best_d
     for id in pairs(Units) do
@@ -154,7 +170,7 @@ end)
 RegisterNetEvent('lwk_control:meet', function(target)
     local src = source
     target = tonumber(target)
-    if not target or target == src or not Units[target] then
+    if not target or target == src or not Units[src] or not Units[target] then
         return TriggerClientEvent('lwk_control:meetResult', src, false)
     end
     TriggerClientEvent('lwk_control:meetRequest', target, Units[src] or '', pos_of(src))

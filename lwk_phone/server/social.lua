@@ -324,9 +324,23 @@ local function audience(host, msg)
     for viewer in pairs(live.viewers) do Messages.push('lumen:' .. viewer, msg) end
 end
 
+-- A live stream connects each viewer's game straight to the streamer's, which shows them the streamer's IP address.
+-- Only through a TURN relay (Config.rtc: a turn: server and iceTransportPolicy = 'relay') does nobody see anyone's.
+local function relay_only()
+    local rtc = Config.rtc or {}
+    if rtc.iceTransportPolicy ~= 'relay' then return false end
+    for _, s in ipairs(rtc.iceServers or {}) do
+        local urls = type(s) == 'table' and s.urls
+        urls = type(urls) == 'table' and table.concat(urls, ' ') or tostring(urls or '')
+        if urls:find('turns?:') then return true end
+    end
+    return false
+end
+
 RPC['live.start'] = function(_, number)
     local me = Social.user(number, 'lumen')
     if not me then return Phone.fail(L('err_login')) end
+    if not relay_only() then return Phone.fail(L('err_live_relay')) end
     lives[me] = { viewers = {} }
     Social.refresh('lumen')
     return Phone.ok()

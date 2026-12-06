@@ -2523,15 +2523,19 @@ local function nearest_in(pool, keep)
     return best
 end
 
--- Off any stop first, then gone: the server's job when it's networked (it can reach what this game doesn't own).
+-- Gone, and off any stop: the server's job when it's networked (it can reach what this game doesn't own). The server
+-- hears the delete first, while it still knows the car or person as the stop's (it only removes what's c3r's).
 local function force_delete(ent)
     if not LocalPlayer.state.c3rDuty or not DoesEntityExist(ent) then return end
+    local mine = false
     if Stop then
-        local mine = ent == Stop.veh
+        mine = ent == Stop.veh
         for _, o in pairs(Stop.occ) do mine = mine or o.ped == ent end
-        if mine then TriggerServerEvent('c3r:stop:act', 'cancel') end
     end
-    if NetworkGetEntityIsNetworked(ent) then return TriggerServerEvent('c3r:force', NetworkGetNetworkIdFromEntity(ent)) end
+    local networked = NetworkGetEntityIsNetworked(ent)
+    if networked then TriggerServerEvent('c3r:force', NetworkGetNetworkIdFromEntity(ent)) end
+    if mine then TriggerServerEvent('c3r:stop:act', 'cancel') end
+    if networked then return end
     SetEntityAsMissionEntity(ent, true, true)
     DeleteEntity(ent)
 end

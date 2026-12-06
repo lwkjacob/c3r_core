@@ -87,7 +87,7 @@ local function takesMessage(call)
     -- Blocking is done by the phone that blocks (it ignores the call), so a blocked caller rings out
     -- like anyone else. They do not get to leave a message.
     for _, c in ipairs(Phone.get(call.callee, 'contacts') or {}) do
-        if c.blocked and Util.number(c.number) == call.caller then return false end
+        if type(c) == 'table' and c.blocked and Util.number(c.number) == call.caller then return false end -- (saved by the phone: any shape)
     end
     return MySQL.scalar.await('SELECT 1 FROM lwk_phone_phones WHERE number = ?', { call.callee }) ~= nil
 end
@@ -309,9 +309,15 @@ end)
 CreateThread(function()
     while true do
         Wait(2000)
-        local now = os.time()
-        for _, call in pairs(calls) do
-            if call.state == 'ringing' and now - call.started >= Config.calls.ringSeconds then finish(call) end
+        local now, due = os.time(), {}
+        for _, call in pairs(calls) do -- (listed first: finishing one waits on the database, and calls change meanwhile)
+            if call.state == 'ringing' and now - call.started >= Config.calls.ringSeconds then due[#due + 1] = call end
+        end
+        for _, call in ipairs(due) do
+            if calls[call.id] == call and call.state == 'ringing' then -- (still ringing: not answered meanwhile)
+                local ok, err = pcall(finish, call) -- (one bad call never stops the rest timing out)
+                if not ok then calls[call.id] = nil print('[lwk_phone] ring-out failed: ' .. tostring(err)) end
+            end
         end
     end
 end)

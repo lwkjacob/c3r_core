@@ -6,7 +6,8 @@ Config = {}
 Config.Debug = false
 
 -- /duty toggles your police shift. nil ace = anyone can go on duty; set one (e.g. 'c3r.police')
--- and grant it with  add_ace group.police c3r.police allow  to restrict it.
+-- and grant it with  add_ace group.police c3r.police allow  to restrict it. On a public server, set one: whoever
+-- is on duty can use the MDT's records, the radio's units and /fdp /fdv.
 Config.DutyCommand = 'duty'
 Config.DutyKey = 'F11' -- the service screen: pick a service to go on duty, or end the shift
 Config.DutyAce = nil
