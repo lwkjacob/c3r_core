@@ -1,7 +1,7 @@
 --[[
     lwk_k9 — client: your dog. Call it from the K9 slice of c3r's G wheel (on patrol) or the wheel key (anyone, on or
     off duty): Heel, Sit, Down, Speak, In / out of your car, Dismiss. A police breed with an officer on duty as police in
-    c3r also does Sniff (the stop's car, or someone on it), Attack (whoever runs from the stop) and Track (a runner's
+    c3r also does Sniff (the stop's car, or someone on it), Attack (a runner, or anyone you point at) and Track (a runner's
     route, or a player's). Every command cancels whatever the dog was doing. BY LWK DEVELOPMENT
 ]]
 
@@ -272,10 +272,43 @@ local function sniff(what)
 end
 
 -- ─── Attack ──────────────────────────────────────────────────────────────────
-local function attack(net)
-    net = tonumber(net)
-    local ped = ent(net)
-    if not Dog or not police() or ped == 0 or IsPedAPlayer(ped) or IsEntityDead(ped) then return end
+-- Point at who: the person (never a player) nearest the middle of the screen, in sight and in range, marked over
+-- their head. Click sends the dog; right-click or Backspace, or 15 s, calls it off. -> the ped, or nil
+local function point()
+    card('info', 'K9: Attack', 'Look at who to send it after. Click to send, right-click to cancel.', 15000)
+    local me, t, chosen = PlayerPedId(), GetGameTimer() + 15000, nil
+    while Dog and GetGameTimer() < t do
+        for _, c in ipairs({ 24, 25, 140, 141, 142, 257, 263 }) do DisableControlAction(0, c, true) end -- (no punch or aim)
+        if IsDisabledControlJustPressed(0, 25) or IsControlJustPressed(0, 177) then break end
+        local best, bd, mine = nil, 0.12, GetEntityCoords(me)
+        for _, p in ipairs(GetGamePool('CPed')) do
+            if p ~= me and p ~= Dog and not IsPedAPlayer(p) and not IsEntityDead(p) then
+                local c = GetEntityCoords(p)
+                if #(c - mine) < Config.Bite.range then
+                    local on, sx, sy = GetScreenCoordFromWorldCoord(c.x, c.y, c.z + 0.5)
+                    local d = on and math.sqrt((sx - 0.5) ^ 2 + (sy - 0.5) ^ 2)
+                    if d and d < bd and HasEntityClearLosToEntity(me, p, 17) then best, bd = p, d end
+                end
+            end
+        end
+        if best then
+            local c = GetEntityCoords(best)
+            DrawMarker(0, c.x, c.y, c.z + 1.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.3, 0.3, 255, 90, 80, 220, true, true, 2, false, nil, nil, false)
+            if IsDisabledControlJustPressed(0, 24) then chosen = best break end
+        end
+        Wait(0)
+    end
+    exports.c3r:prompt('k9', 'info', nil)
+    return chosen
+end
+
+-- arg: a runner's net id, or 'point' (pick anyone)
+local function attack(arg)
+    if not Dog or not police() then return end
+    local ped
+    if arg == 'point' then ped = point() else ped = ent(tonumber(arg)) end
+    if not Dog or not ped or ped == 0 or IsPedAPlayer(ped) or IsEntityDead(ped) then return end
+    local net = NetworkGetEntityIsNetworked(ped) and PedToNet(ped) or nil
     if in_car then GetOut() end
     job = job + 1
     local id = job
@@ -299,7 +332,7 @@ local function attack(net)
     if got then
         local ms = Config.Bite.hold_seconds * 1000
         if NetworkHasControlOfEntity(ped) then SetPedToRagdoll(ped, ms, ms, 0, false, false, false) end -- (down: c3r's chase has them give up)
-        TriggerServerEvent('lwk_k9:bit', net)
+        if net then TriggerServerEvent('lwk_k9:bit', net) end
         card('ok', 'K9 apprehension', ('%s has them. Go and cuff them.'):format(DogName()), 8000)
         local h = GetGameTimer() + ms
         while job == id and GetGameTimer() < h do floor() Wait(100) end
@@ -458,7 +491,8 @@ local function slice()
                     runs[#runs + 1] = { label = (people[r.net] and ROLE[people[r.net].role] or 'Runner'), arg = r.net }
                 end
             end
-            root[#root + 1] = pick(levels, 'attack', 'Attack', 'warn', 'Send it after whoever is running.', runs, 'Nobody running')
+            runs[#runs + 1] = { label = 'Point at someone', arg = 'point' } -- (anyone: one with nobody running)
+            root[#root + 1] = pick(levels, 'attack', 'Attack', 'warn', 'Send it after someone: a runner, or whoever you point at.', runs)
             local tracks, now = {}, GetGameTimer()
             for net, r in pairs(runners) do
                 if #r.trail > 0 then tracks[#tracks + 1] = { label = ('Runner, %s'):format(ago((now - (r.seen or now)) // 1000)), arg = 'n:' .. net } end
