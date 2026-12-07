@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'lwk_taser'
 author 'LWK DEVELOPMENT'
-version '0.1.1'
+version '0.1.2'
 description 'TASER 10-style taser: 10-probe magazine, barbs, CID, laser, flashlight, drive stun, audit trail'
 
 dependency 'ox_target'

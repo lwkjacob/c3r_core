@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'lwk_calloutcreator'
 description 'LWK Callout Creator: make CODE3RESPONSE callouts in game, without writing code'
-version '0.1.1'
+version '0.1.2'
 author 'LWK DEVELOPMENT'
 license 'CC-BY-NC-SA-4.0'
 

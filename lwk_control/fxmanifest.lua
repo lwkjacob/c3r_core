@@ -3,7 +3,7 @@ game 'gta5'
 
 name 'lwk_control'
 description 'Offline voice dispatch for c3r'
-version '0.1.1'
+version '0.1.2'
 author 'LWK DEVELOPMENT'
 license 'CC-BY-NC-SA-4.0'
 

@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'lwk_k9'
 description 'Police dogs and pets for CODE3RESPONSE: Heel, Sit, Down, Speak, ride in your car, Sniff, Attack, Track'
-version '0.1.1'
+version '0.1.2'
 author 'LWK DEVELOPMENT'
 license 'CC-BY-NC-SA-4.0'
 
