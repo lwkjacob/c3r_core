@@ -956,7 +956,10 @@
             clearTimeout(cur.timer);
             delete prompts[d.id];
             cur.el.classList.add('leaving');
-            cur.el.addEventListener('animationend', () => cur.el.remove(), { once: true });
+            // (some games' pages never report the fade ending: the card goes anyway, or it's stuck on screen for good)
+            const gone = () => cur.el.remove();
+            cur.el.addEventListener('animationend', gone, { once: true });
+            setTimeout(gone, 300);
             return;
         }
         const kind = d.kind || 'info';
