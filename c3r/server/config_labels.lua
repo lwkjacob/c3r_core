@@ -282,7 +282,7 @@ ConfigMenu = {
     } },
 
     { name = 'Discord', sections = {
-        { title = 'Connecting', help = "What a player's Discord profile shows while they play. Make an application at discord.com/developers/applications and upload its images under Rich Presence > Art Assets.", rows = {
+        { title = 'Connecting', help = "What a player's Discord profile shows while they play. Works as it comes, titled CODE3RESPONSE. For your server's name as the title, make your own application at discord.com/developers/applications, upload images with the same names under Rich Presence > Art Assets and put its ID here.", rows = {
             { 'Presence.appId', 'Application ID', blank = 'Off: players keep the FiveM activity', help = 'Takes a restart of c3r.' },
             { 'Presence.large', 'Big image', help = 'Its name in Art Assets.' },
             { 'Presence.largeText', 'Big image hover text' },

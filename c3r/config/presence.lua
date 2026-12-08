@@ -1,7 +1,8 @@
 -- c3r config: the Discord activity, what a player's Discord profile shows while they play.
--- Make an application at discord.com/developers/applications (its name is the title on the card), upload the images
--- under Rich Presence -> Art Assets, and paste its Application ID below. With no id, nothing here runs and players
--- keep FiveM's own activity. Filling in the id takes a restart of c3r.
+-- Works as it comes: the id below is CODE3RESPONSE's own application, with the images already uploaded, so the card's
+-- title reads CODE3RESPONSE. For your server's name as the title instead, make your own application at
+-- discord.com/developers/applications, upload images with the same names under Rich Presence -> Art Assets, and paste
+-- its Application ID below. '' turns this off and players keep FiveM's own activity. Changing the id takes a restart.
 --
 -- In any text: {unit} callsign, {call} the callout's name, {players} {max} {duty} the server's counts, and this
 -- shift's {stops} {contacts} {citations} {warnings} {arrests} {pursuits_won} {pursuits_lost} {callouts} {assists}.
