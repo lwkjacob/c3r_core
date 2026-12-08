@@ -182,7 +182,7 @@ const ACTIONS = {
     reports: () => go((t) => reportsScreen(t, 'mine')), drafts: () => go((t) => reportsScreen(t, 'drafts')),
 };
 document.querySelectorAll('[data-act]').forEach((b) => (b.onclick = ACTIONS[b.dataset.act]));
-$('#mycall').onclick = () => init.current && go((t) => reportScreen(t, init.current.id));
+$('#mycall').onclick = () => init.current && go((t) => callScreen(t, init.current.id));
 
 function setQuick(list) {
     list = arr(list);
@@ -276,7 +276,7 @@ function wire(el) {
     el.querySelectorAll('tbody tr[tabindex]').forEach((tr) => {
         tr.onclick = () => { el.querySelectorAll('tr.sel').forEach((x) => x.classList.remove('sel')); tr.classList.add('sel'); };
         if (!tr.dataset.open) return;
-        const go = () => (tr.dataset.open.startsWith('join:') ? joinCall(tr.dataset.open.slice(5)) : openItem(tr.dataset.open));
+        const go = () => openItem(tr.dataset.open);
         tr.ondblclick = go;
         tr.onkeydown = (e) => e.key === 'Enter' && go();
     });
@@ -286,6 +286,8 @@ function openItem(s) {
     const i = s.indexOf(':'), kind = s.slice(0, i), key = s.slice(i + 1);
     if (kind === 'query') { remember(key); go((t) => queryScreen(t, key)); } // its own screen, so Back steps through queries
     if (kind === 'report') go((t) => reportScreen(t, key));
+    if (kind === 'call') go((t) => callScreen(t, key));
+    if (kind === 'c3r') go((t) => c3rCallScreen(t, key));
     if (kind === 'char') go((t) => civCharForm(t, key));
     if (kind === 'civrec') go((t) => civReportScreen(t, Number(key)));
     if (kind === 'person') go((t) => personScreen(t, key));
@@ -302,20 +304,20 @@ function splitLoc(loc) {
     return i < 0 ? [loc, ''] : [loc.slice(0, i), loc.slice(i + 2)];
 }
 
-function callRows(list) {
+function callRows(list, kind = 'report') { // kind: what a double-click opens (the board: the call page)
     return arr(list).map((c) => {
         const [loc, zone] = splitLoc(c.location);
         const [st, sc] = STATUS[c.status] || [c.status, ''];
         const old = c.status === 'open' && now() - c.started > 3600;
-        return { open: `report:${c.id}`, cls: `st-${st}`, cells: [[c.id, 'cy'], [(c.title || c.kind || '').toUpperCase(), 'cy'], [loc], [zone], [c.priority ?? ''],
+        return { open: `${kind}:${c.id}`, cls: `st-${st}`, cells: [[c.id, 'cy'], [(c.title || c.kind || '').toUpperCase(), 'cy'], [loc], [zone], [c.priority ?? ''],
             [st, sc], [age(c.started), old || c.status !== 'open' ? 'rd' : ''], [c.officer]] };
     });
 }
 
 // c3r's calls: double-click one to attach to it, whoever's on it, popup or not.
 function c3rRows(list) {
-    return arr(list).filter((c) => !c.joined).map((c) => ({ open: `join:${c.id}`, cls: c.units ? 'st-ACTV' : 'st-OPEN', cells: [['C' + c.id, 'cy'], [String(c.name || '').toUpperCase(), 'cy'],
-        [c.street || ''], [''], [c.priority ?? ''], [c.units ? `${c.units} ON` : 'OPEN', 'ye'], [''], ['Double-click to attach']] }));
+    return arr(list).filter((c) => !c.joined).map((c) => ({ open: `c3r:${c.id}`, cls: c.units ? 'st-ACTV' : 'st-OPEN', cells: [['C' + c.id, 'cy'], [String(c.name || '').toUpperCase(), 'cy'],
+        [c.street || ''], [''], [c.priority ?? ''], [c.units ? `${c.units} ON` : 'OPEN', 'ye'], [''], ['Double-click to open']] }));
 }
 
 async function joinCall(id) {
@@ -343,14 +345,14 @@ function renderBoard(token) {
     const keep = (id) => $(`#${id} tr.sel`)?.dataset.open; // keep the selection across refreshes
     const selCall = keep('calls'), selUnit = keep('units');
     const cad = isCad();
-    $('#calls').innerHTML = grid(cad ? CAD_CALL_COLS : CALL_COLS, [...c3rRows(init.c3r), ...callRows(init.calls)], 'No active calls.');
+    $('#calls').innerHTML = grid(cad ? CAD_CALL_COLS : CALL_COLS, [...c3rRows(init.c3r), ...callRows(init.calls, 'call')], 'No active calls.');
     const units = arr(init.units).map((u) => {
         const [loc, zone] = splitLoc(u.location);
         const c = UNIT_COLOR[u.status] || '';
         const desc = u.call ? `${u.kind || ''}${u.title ? ' - ' + u.title : ''}` : '(MDT)';
-        return cad ? { open: u.call ? `report:${u.call}` : null, cls: `st-${u.status}`, cells: [[u.name || u.unit], [u.unit], [u.status], [u.call ?? ''],
+        return cad ? { open: u.call ? `call:${u.call}` : null, cls: `st-${u.status}`, cells: [[u.name || u.unit], [u.unit], [u.status], [u.call ?? ''],
                 [age(u.since)], [loc || zone], [u.call ? `(MDT) ON CALL ${u.call}: ${desc}` : '(MDT) LOGGED IN']] }
-            : { open: u.call ? `report:${u.call}` : null, cells: [[u.unit, c], [u.status, c], [age(u.since), now() - u.since > 1800 ? 'rd' : ''],
+            : { open: u.call ? `call:${u.call}` : null, cells: [[u.unit, c], [u.status, c], [age(u.since), now() - u.since > 1800 ? 'rd' : ''],
                 [u.call ?? ''], [zone], [loc], [desc, c]] };
     });
     $('#units').innerHTML = cad ? grid([['Officer', '8.5%'], ['Unit', '7.5%'], ['Status', '6%'], ['Call#', '6%'], ['Time', '6.5%'], ['Location', '20%'], ['Description', '']], units, 'No units on duty.')
@@ -360,6 +362,70 @@ function renderBoard(token) {
         wire($(`#${id}`));
     }
     setTitle('All Calls and All Units');
+}
+
+// ─── a call, opened from the board ───────────────────────────────────────────
+// The call itself: what, where, when, who's on it, who's involved and its log. Its report is one click away.
+
+async function callScreen(token, id) {
+    const r = await req('report', { id: Number(id) });
+    if (stale(token)) return;
+    if (!r || !r.summary) return toast('Call not found.');
+    const s = r.summary;
+    const [loc, zone] = splitLoc(s.location);
+    const [st] = STATUS[s.status] || [up(s.status)];
+    const units = arr(init.units).filter((u) => String(u.call) === String(s.id));
+    setTitle(`Call #${s.id}`);
+    view.innerHTML = `<div class="formbar"><h2>Call #${h(s.id)} - ${h(up(s.title || s.kind))}</h2><span class="badge ${h(s.status)}">${h(st)}</span>
+            <span class="grow"></span>${r.coords ? '<button class="btn" id="wp">Set Waypoint</button>' : ''}
+            ${s.status === 'pending' ? '<button class="btn" id="respond">Respond</button>' : ''}
+            <button class="btn default" id="openrep">${init.medic ? 'Open PCR' : 'Open Report'}</button></div>
+        <fieldset><legend>Call</legend><div class="info">
+            <div><b>Call#:</b> ${h(s.id)}</div><div><b>Nature:</b> ${h(up(s.title || '-'))}</div><div><b>Type:</b> ${h(s.kind)}</div>
+            <div><b>Priority:</b> ${h(s.priority ?? '-')}</div><div><b>Status:</b> ${h(st)}</div><div><b>Received:</b> ${when(s.started)}</div>
+            <div><b>Elapsed:</b> ${h(age(s.started))}</div><div><b>Primary:</b> ${h(s.officer || '-')}</div>
+            <div><b>Location:</b> ${h(loc || '-')}</div><div><b>City:</b> ${h(zone || '-')}</div>${r.caller ? `<div><b>Caller:</b> ${h(r.caller)}</div>` : ''}</div></fieldset>
+        <div class="cols">
+            <fieldset class="grow"><legend>Units (${units.length})</legend><div class="pane" style="min-height:0">${grid([['Unit', ''], ['Status', '70px'], ['Time', '70px']],
+                units.map((u) => ({ cells: [[u.unit, UNIT_COLOR[u.status]], [u.status, UNIT_COLOR[u.status]], [age(u.since)]] })), 'No units on this call.')}</div></fieldset>
+            <fieldset class="grow"><legend>Persons and Vehicles</legend><div class="pane" id="cinv" style="min-height:0">${grid([['Type', '80px'], ['Identifier', '40%'], ['Description', '']], [
+                ...arr(r.people).map((p) => ({ open: `person:${p.key}`, cells: [['PERSON'], [up(`${p.last || ''}, ${p.first || ''}`), 'cy'], [p.dob ? `DOB ${p.dob}` : '']] })),
+                ...arr(r.vehicles).map((v) => ({ open: `vehicle:${v.plate}`, cells: [['VEHICLE'], [v.plate, 'cy'], [[v.year, v.color, v.make, v.model].filter(Boolean).join(' ')]] })),
+            ], 'Nobody attached.')}</div></fieldset>
+        </div>
+        <fieldset><legend>Call Log</legend><div class="pane" style="min-height:0">${grid([['Time', '64px'], ['Event', '']],
+            arr(r.events).map((e) => ({ cells: [[hhmm(e.t), 'cy'], [e.text]] })), 'Nothing logged.')}</div></fieldset>`;
+    wire($('#cinv'));
+    $('#openrep').onclick = () => go((t) => reportScreen(t, s.id));
+    if ($('#wp')) $('#wp').onclick = async () => { const w = await req('waypoint', { id: s.id }); toast(w.error || 'Waypoint set.'); };
+    if ($('#respond')) $('#respond').onclick = async () => {
+        const w = await req('respond', { id: s.id });
+        if (w.error) return toast(w.error);
+        await req('waypoint', { id: s.id });
+        toast(`Responding to 911 #${s.id}. Waypoint set.`);
+        await refresh();
+        rerender();
+    };
+}
+
+// A c3r callout nobody's report covers yet: what c3r tells us, and Attach to take it.
+function c3rCallScreen(token, id) {
+    const c = arr(init.c3r).find((x) => String(x.id) === String(id));
+    setTitle(`Call C${id}`);
+    if (!c) {
+        view.innerHTML = `<div class="formbar"><h2>Call C${h(id)}</h2></div><div class="hint">This call has closed.</div>`;
+        return;
+    }
+    const mine = c.joined && init.current;
+    view.innerHTML = `<div class="formbar"><h2>Call C${h(c.id)} - ${h(up(c.name || ''))}</h2>
+            <span class="badge ${c.units ? 'open' : 'pending'}">${c.units ? `${h(c.units)} ON` : 'OPEN'}</span><span class="grow"></span>
+            ${mine ? '<button class="btn default" id="mine">Open My Call</button>' : `<button class="btn default" id="attach" ${c.joined ? 'disabled' : ''}>Attach to Call</button>`}</div>
+        <fieldset><legend>Call</legend><div class="info">
+            <div><b>Call#:</b> C${h(c.id)}</div><div><b>Nature:</b> ${h(up(c.name || '-'))}</div><div><b>Priority:</b> ${h(c.priority ?? '-')}</div>
+            <div><b>Location:</b> ${h(c.street || '-')}</div><div><b>Units:</b> ${h(c.units || 0)}</div><div><b>Source:</b> CODE3RESPONSE callout</div></div></fieldset>
+        <div class="hint">${c.joined ? 'You are attached to this call.' : 'Attach to join this call. Its report opens once you are on it.'}</div>`;
+    if ($('#attach')) $('#attach').onclick = () => joinCall(c.id);
+    if ($('#mine')) $('#mine').onclick = () => go((t) => callScreen(t, init.current.id));
 }
 
 // ─── query ───────────────────────────────────────────────────────────────────
