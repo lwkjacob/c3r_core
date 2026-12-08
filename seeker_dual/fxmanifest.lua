@@ -4,7 +4,7 @@ game 'gta5'
 name 'seeker_dual'
 description 'SEEKER DUAL DSR Radar'
 author 'lwkjacob'
-version '0.1.2'
+version '0.2.0'
 
 shared_scripts {
     '@ox_lib/init.lua',

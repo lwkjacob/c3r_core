@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'lwk_scene'
 description 'Scene control for CODE3RESPONSE: cones, flares, barriers and police tape from the G wheel'
-version '0.1.2'
+version '0.2.0'
 author 'LWK DEVELOPMENT'
 license 'CC-BY-NC-SA-4.0'
 

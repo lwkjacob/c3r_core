@@ -3,7 +3,7 @@ game 'gta5'
 
 name 'c3r'
 description 'CODE3RESPONSE: free, open-source police and ambulance game mode'
-version '0.1.2'
+version '0.2.0'
 author 'LWK DEVELOPMENT'
 license 'CC-BY-NC-SA-4.0'
 
