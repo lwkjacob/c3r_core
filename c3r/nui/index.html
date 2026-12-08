@@ -1628,8 +1628,8 @@
             { label: 'Tests', icon: 'test', to: 'tests', desc: 'Breathalyzer, drug swab, field sobriety.' },
             { label: 'Search', icon: 'search', action: 'frisk', off: getOut, desc: 'Pat them down for weapons and contraband.' },
             cuffed ? { label: 'Custody', icon: 'cuffs', to: 'custody', desc: 'Escort them, seat them in your car, or uncuff them.' }
-                   : { label: 'Handcuffing', icon: 'cuffs', action: 'cuff', off: out ? '' : 'Get them out first',
-                       desc: 'Arrest them. They may not go quietly.' },
+                   : { label: 'Handcuffing', icon: 'cuffs', to: 'cuffs', off: out ? '' : 'Get them out first',
+                       desc: 'Arrest them: calmly, hands in front, or the hard way.' },
             { label: 'Orders', icon: 'hand', to: 'orders', desc: cuffed ? 'Get out of here.' : 'Out of the car, back in, follow, hands up, free to go, get out of here.' },
             cuffed ? null : { label: 'Issue Violation', icon: 'ticket', to: 'outcome', desc: 'A warning or a ticket.' },
             { label: 'Backup', icon: 'radio', to: 'backup', desc: 'Call a unit to the scene through dispatch.' },
@@ -1663,6 +1663,12 @@
             cuffed ? null : { label: 'Free to go', icon: 'wave', action: 'release', desc: 'End the stop. They go on their way.' },
             { label: 'Get out of here', icon: 'walk', action: 'scram', desc: 'Ends it, whatever state they are in. Cuffs off, everyone runs.' },
         ].filter(Boolean) };
+        if (at === 'cuffs') return { title: 'Handcuffing', items: [
+            { label: 'Cuff', icon: 'cuffs', action: 'cuff', arg: 'calm', desc: 'Calmly, hands behind their back. They may still run.' },
+            { label: 'Front cuff', icon: 'cuffs', action: 'cuff', arg: 'front',
+              desc: 'Calmly, hands in front: for the hurt, the old or the cooperative. They may still run.' },
+            { label: 'Aggressive cuff', icon: 'cuffs', action: 'cuff', arg: 'hard', desc: 'Grab them and cuff them. No chance to run.' },
+        ] };
         if (at === 'custody') return { title: 'Custody', items: [
             seated ? { label: 'Take out', icon: 'out', action: 'unseat', desc: 'Out of the back of your car.' }
                    : { label: 'Put in car', icon: 'car', action: 'seat', desc: 'In the back of your patrol car, to be booked.' },

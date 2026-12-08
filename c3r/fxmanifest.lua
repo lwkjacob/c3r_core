@@ -61,7 +61,12 @@ client_scripts {
     'client/partner.lua',
 }
 
--- stream/: c3r_gurney (the ambulance stretcher, c3r/models/build_gurney.py), and the custom@ animations
+-- stream/: c3r_gurney (the ambulance stretcher, c3r/models/build_gurney.py), the handcuffs on a prisoner's wrists
+-- (c3r_cuffs_back / _front, and _f for women, c3r/models/build_cuffs.py), and the custom@ animations
 data_file 'DLC_ITYP_REQUEST' 'stream/c3r_gurney.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_back.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_front.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_back_f.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_front_f.ytyp'
 
 files { 'nui/index.html', 'nui/img/code3response.png', 'nui/voice/*.ogg' }

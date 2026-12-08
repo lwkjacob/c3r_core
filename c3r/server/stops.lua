@@ -878,13 +878,22 @@ function ACT.sobriety(s, o)
     note(s, ('Field sobriety, %s: %s (%s)'):format(label(o), text, impaired and 'impaired' or 'passed'))
 end
 
-function ACT.cuff(s, o, arg) -- arg 'down': on the ground, cuffed where they lie (no running from there)
+-- How: 'calm' (the default: hands behind the back), 'front' (calm, hands in front), 'hard' (grabbed and cuffed: no
+-- chance to run), 'down' (on the ground, cuffed where they lie: no running from there either).
+local CUFF_LINES = {
+    calm = 'Turn around for me and put your hands behind your back.',
+    front = 'Hands out in front of you for me, wrists together.',
+    hard = "Hands behind your back, now! Don't move!",
+    down = 'Stay down. Hands behind your back.',
+}
+function ACT.cuff(s, o, arg)
     if o.cuffed then return end
-    say(s, arg == 'down' and 'Stay down. Hands behind your back.' or 'Turn around and put your hands behind your back.', 'officer')
-    if arg ~= 'down' and runs(s, o) then return end
+    local how = CUFF_LINES[arg] and arg or 'calm'
+    say(s, CUFF_LINES[how], 'officer')
+    if (how == 'calm' or how == 'front') and runs(s, o) then return end
     say(s, Dialogue.answer('cuff', o), o)
     o.cuffed, o.cuffed_by = true, Stats.officer(s.src)
-    move(s, o, 'cuff')
+    move(s, o, 'cuff', how)
     say(s, 'You have the right to remain silent. Anything you say can and will be used against you in the court of law. '
         .. 'If you cannot afford an attorney, one will be appointed for you.', 'officer')
     voice(s, 'miranda')

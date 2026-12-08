@@ -1000,11 +1000,31 @@ end
 
 -- ─── searches, tests, arrests ─────────────────────────────────────────────────
 
-local function cuffed_idle(ped)
-    if load_dict('mp_arresting') then TaskPlayAnim(ped, 'mp_arresting', 'idle', 8.0, -8.0, -1, 49, 0.0, false, false, false) end
+-- The cuffs' style is on the ped itself, a state bag ('back' | 'front', nil: no cuffs), so whichever game has them
+-- next, and every game near them, shows the pose and the cuffs on their wrists.
+local function cuff_style(ped)
+    return NetworkGetEntityIsNetworked(ped) and Entity(ped).state.c3r_cuffs or 'back'
 end
 
--- Sat on the ground, the cuffed idle on top (upper body) so the hands stay behind the back.
+-- On (style) or off (nil): the game's own cuffs (lwk_npcai reads them: the cuffed don't run or drive off) and the style.
+function Cuffs(ped, style)
+    SetEnableHandcuffs(ped, style ~= nil)
+    if NetworkGetEntityIsNetworked(ped) and Entity(ped).state.c3r_cuffs ~= style then
+        Entity(ped).state:set('c3r_cuffs', style, true)
+    end
+end
+
+-- The cuffed pose, upper body so walking carries on: hands behind the back, or held together in front (the heist
+-- prisoner's idle). style: the one to show (by default, the one they're wearing).
+local CUFFED = { back = { 'mp_arresting', 'idle' }, front = { 'anim@move_m@prisoner_cuffed', 'idle' } }
+local held_pose = {} -- [ped] = { dict, clip }: while walked along by the arm, the cuffed pose with that arm held (escort)
+local function cuffed_anim(ped, style) return held_pose[ped] or CUFFED[style or cuff_style(ped)] or CUFFED.back end
+local function cuffed_idle(ped, style)
+    local a = cuffed_anim(ped, style)
+    if load_dict(a[1]) then TaskPlayAnim(ped, a[1], a[2], 8.0, -8.0, -1, 49, 0.0, false, false, false) end
+end
+
+-- Sat on the ground, the cuffed idle on top (upper body) so the hands stay cuffed.
 local SIT = { 'amb@world_human_picnic@male@base', 'base' } -- UNVERIFIED: the picnic scenario's sitting loop
 local function sit_down(ped)
     if not load_dict(SIT[1]) then return end
@@ -1100,7 +1120,28 @@ function TASKS.sobriety(s, o, mine, arg)
     settle(s, o, mine)
 end
 
-function TASKS.cuff(s, o, mine)
+-- The calm cuffing: they stand still in front of the officer, back turned (or facing them, for the front), hands
+-- held where the cuffs go, while the officer puts them on. CALM_GAP: m in front of the officer they stand; tune if
+-- the officer's hands miss their wrists.
+local CALM_GAP = { back = 0.55, front = 0.75 }
+local function calm_cuff(s, o, mine, me, style)
+    local spot = GetOffsetFromEntityInWorldCoords(me, 0.0, CALM_GAP[style], 0.0)
+    ClearPedTasks(o.ped)
+    SetEntityCoordsNoOffset(o.ped, spot.x, spot.y, GetEntityCoords(o.ped).z, false, false, false)
+    SetEntityHeading(o.ped, (GetEntityHeading(me) + (style == 'front' and 180.0 or 0.0)) % 360.0)
+    cuffed_idle(o.ped, style)
+    if load_dict('mp_arresting') then
+        TaskPlayAnim(me, 'mp_arresting', 'a_uncuff', 8.0, -8.0, 4000, 48, 0.0, false, false, false)
+    end
+    Wait(4000)
+    if not current(s, o, mine) then return end -- (told something else meanwhile: that wins)
+    o.cuffed = true
+    Cuffs(o.ped, style)
+    o.anchor = GetEntityCoords(o.ped)
+end
+
+-- how: 'calm' | 'front' | 'hard' (server/stops.lua ACT.cuff). Someone on the ground is cuffed where they lie.
+function TASKS.cuff(s, o, mine, how)
     if IsPedInAnyVehicle(o.ped, false) then return end
     local me = doer('cuff', o.net)
     o.following = false
@@ -1117,19 +1158,20 @@ function TASKS.cuff(s, o, mine)
         if GetEntityHealth(o.ped) < 150 then SetEntityHealth(o.ped, 150) end
         o.cuffed, o.anchor = true, nil
         set_prone(o.ped, true)
-        SetEnableHandcuffs(o.ped, true)
+        Cuffs(o.ped, 'back')
         return lie_cuffed(o.ped)
     end
+    if how ~= 'hard' then return calm_cuff(s, o, mine, me, how == 'front' and 'front' or 'back') end
     if not load_dict('mp_arrest_paired') then return end
     ClearPedTasks(o.ped)
-    -- the cuffing, as one move: they're held in front of the officer, back turned, for the length of it
+    -- the aggressive cuffing, as one move: grabbed and held in front of the officer, back turned, for the length of it
     AttachEntityToEntity(o.ped, me, 11816, -0.1, 0.45, 0.0, 0.0, 0.0, 20.0, false, false, false, false, 20, false)
     TaskPlayAnim(o.ped, 'mp_arrest_paired', 'crook_p2_back_left', 8.0, -8.0, 3750, 2, 0.0, false, false, false)
     TaskPlayAnim(me, 'mp_arrest_paired', 'cop_p2_back_left', 8.0, -8.0, 3750, 48, 0.0, false, false, false)
     Wait(3760)
     DetachEntity(o.ped, true, false)
     o.cuffed = true
-    SetEnableHandcuffs(o.ped, true) -- lwk_npcai reads this: cuffed people don't run or drive off
+    Cuffs(o.ped, 'back')
     o.anchor = GetEntityCoords(o.ped)
     cuffed_idle(o.ped)
 end
@@ -1142,22 +1184,29 @@ function TASKS.uncuff(s, o, mine)
         TaskPlayAnim(PlayerPedId(), 'mp_arresting', 'a_uncuff', 8.0, -8.0, 4000, 48, 0.0, false, false, false)
     end
     Wait(4000)
+    local a = cuffed_anim(o.ped)
     o.cuffed = false
-    SetEnableHandcuffs(o.ped, false)
-    StopAnimTask(o.ped, 'mp_arresting', 'idle', 1.0)
+    Cuffs(o.ped, nil)
+    StopAnimTask(o.ped, a[1], a[2], 1.0)
     settle(s, o, mine)
 end
 
--- Walked in front of the officer, back turned, held by the cuffs (or let go of again). ESCORT: where they're
--- held, m right / ahead of the officer: where the uncuffing move expects them, so the hands meet their wrists.
-local ESCORT = { 0.0, 0.55 }
+-- Walked along by the left arm, the escorter's right hand round it (or let go of again). ESCORT: where they're held,
+-- m right / ahead / up of the escorter and their turn (degrees, toward the escorter), per cuff style (the arm hangs
+-- differently in each): the ATTACH lines c3r/models/anim_escort.py prints, where the hand of c3r@escort meets their
+-- arm. /c3rescort (Config.Debug) nudges them live.
+local ESCORT = { back = { 0.506, 0.508, 0.0, 15.0 }, front = { 0.527, 0.499, 0.0, 0.0 } }
+local function hold_at(o)
+    local at = ESCORT[cuff_style(o.ped)] or ESCORT.back
+    AttachEntityToEntity(o.ped, o.escort_by, 11816, at[1], at[2], at[3], 0.0, 0.0, at[4], false, false, false, false, 2, true)
+end
 function TASKS.escort(s, o)
     if not o.cuffed or IsPedInAnyVehicle(o.ped, false) then return end
     o.escorted = not o.escorted
     if o.escorted then
-        o.escort_by, o.letting_go = doer('escort', o.net), nil -- (the partner's: the officer's hands stay free, see below)
-        AttachEntityToEntity(o.ped, o.escort_by, 11816, ESCORT[1], ESCORT[2], 0.0, 0.0, 0.0, 0.0, false, false, false, false, 2, true)
-        cuffed_idle(o.ped) -- hands behind the back again: attaching can drop it
+        o.escort_by, o.letting_go = doer('escort', o.net), nil -- (the officer, or the partner: see below)
+        hold_at(o)
+        cuffed_idle(o.ped) -- hands cuffed again: attaching can drop it
         Prompt('custody', 'info', 'Escorting', 'Walk them into the blue circle at a police station to book them, or put them in your car.', 7000)
     else
         DetachEntity(o.ped, true, false)
@@ -1165,31 +1214,224 @@ function TASKS.escort(s, o)
     end
 end
 
--- While escorting: both hands on their cuffed wrists. That's the officer's half of taking cuffs off (played
--- alone, standing behind a cuffed person), frozen while the hands are at the wrists, on the upper body only
--- so walking carries on. Put back after a gesture; dropped once nobody is held. HOLD[3] is that moment
--- (0-1 through the move): tune it if the hands land short of or past the wrists.
-local HOLD = { 'mp_arresting', 'a_uncuff', .3 }
+-- While escorting: the escorter's right arm (the officer's, or the partner's) comes up and the hand closes round
+-- their arm, held there, and lets go after (c3r@escort: keyed on the right arm alone, played on the upper body, so
+-- the escorter's own walk or jog carries the rest). Put back after a gesture. Their legs walk or jog at the escorter's
+-- pace under the cuffed pose (HELD: with the held arm eased out to the hand). A jog at most: no sprinting someone
+-- along by the arm.
+local GRIP = 'c3r@escort' -- stream/c3r@escort.ycd, made by c3r/models/anim_escort.py
+local HELD = { back = { GRIP, 'held_back' } } -- (front: the cuffed idle as it is)
+local GAIT = { -- [1]: m/s the clip covers at its own rate (its mover track)
+    walk = { 1.73, back = { 'mp_arresting', 'walk' }, front = { 'anim@move_m@prisoner_cuffed', 'walk' } },
+    run = { 4.98, back = { 'mp_arresting', 'run' }, front = { 'mp_arresting', 'run' } }, -- (the cuffed pose on top)
+}
+-- Where the hand sits on their arm, { at, x, y, z }: the hand bone (x, y, z) m short of the point `at` down their
+-- left upper arm (shoulder 0 .. elbow 1), escorter's entity space (anim_escort.py's TRACK lines). The two walks sway
+-- apart, so while held the right arm's IK keeps the hand there. UNVERIFIED in game: without it the clip alone holds.
+local TRACK = { back = { 0.95, -0.048, 0.060, -0.007 }, front = { 0.50, 0.088, 0.141, 0.027 } }
+local gripping, gaits = {}, {} -- [escorter] = cuff style held; [prisoner] = clip their legs play (false: stood still)
+local function pin(by, ped, style)
+    if not (IsEntityPlayingAnim(by, GRIP, 'grip_' .. style, 3)
+        or GetEntityAnimCurrentTime(by, GRIP, 'grip_in_' .. style) > 0.95) then return end -- (not while reaching in)
+    local t = TRACK[style] or TRACK.back
+    local s, e = GetPedBoneCoords(ped, 45509, 0.0, 0.0, 0.0), GetPedBoneCoords(ped, 61163, 0.0, 0.0, 0.0) -- SKEL_L_UpperArm, _Forearm
+    local arm = GetOffsetFromEntityGivenWorldCoords(by, s + (e - s) * t[1])
+    local w = GetOffsetFromEntityInWorldCoords(by, arm.x - t[2], arm.y - t[3], arm.z - t[4])
+    SetIkTarget(by, 4, 0, -1, w.x, w.y, w.z, 1, 150, 250) -- (right arm, the hand bone to there; good for one frame)
+end
+local function grip(by, style) -- style nil: let go
+    local was = gripping[by]
+    gripping[by] = style
+    if not load_dict(GRIP) then return end
+    if was and not style then
+        TaskPlayAnim(by, GRIP, 'grip_out_' .. was, 8.0, 4.0, -1, 48, 0.0, false, false, false)
+    elseif style and not was then
+        TaskPlayAnim(by, GRIP, 'grip_in_' .. style, 4.0, 4.0, -1, 50, 0.0, false, false, false) -- (held on its last frame)
+    elseif style and not IsEntityPlayingAnim(by, GRIP, 'grip_in_' .. style, 3) and not IsEntityPlayingAnim(by, GRIP, 'grip_' .. style, 3) then
+        TaskPlayAnim(by, GRIP, 'grip_' .. style, 8.0, 4.0, -1, 49, 0.0, false, false, false)
+    end
+end
+local function gait(ped, style, v)
+    local kind = v >= 3.0 and GAIT.run or v >= 0.4 and GAIT.walk or nil
+    local clip, was = kind and (kind[style] or kind.back), gaits[ped]
+    if was and was ~= clip then StopAnimTask(ped, was[1], was[2], 2.0) end
+    gaits[ped] = clip or false
+    if clip and load_dict(clip[1]) then
+        if not IsEntityPlayingAnim(ped, clip[1], clip[2], 3) then
+            TaskPlayAnim(ped, clip[1], clip[2], 4.0, -4.0, -1, 1, 0.0, false, false, false)
+        end
+        SetEntityAnimSpeed(ped, clip[1], clip[2], math.min(math.max(v / kind[1], 0.5), 1.5))
+    end
+    if style then
+        held_pose[ped] = HELD[style]
+        local c = cuffed_anim(ped, style)
+        if not IsEntityPlayingAnim(ped, c[1], c[2], 3) then cuffed_idle(ped, style) end
+    elseif held_pose[ped] then -- let go: the plain cuffed pose again (still cuffed), or none
+        local h = held_pose[ped]
+        held_pose[ped] = nil
+        if IsEntityPlayingAnim(ped, h[1], h[2], 3) then
+            if NetworkGetEntityIsNetworked(ped) and Entity(ped).state.c3r_cuffs then cuffed_idle(ped)
+            else StopAnimTask(ped, h[1], h[2], 2.0) end
+        end
+    end
+end
 CreateThread(function()
-    local holding = false
     while true do
-        local escorting = false
-        local me = PlayerPedId()
+        local me, held, walked = PlayerPedId(), {}, {}
         for _, o in pairs(Stop and Stop.occ or {}) do
-            escorting = escorting or (o.escorted and DoesEntityExist(o.ped) and (o.escort_by or me) == me)
+            local by = o.escort_by or me
+            if o.escorted and DoesEntityExist(o.ped) and DoesEntityExist(by) and (by == me or not IsPedAPlayer(by)) then
+                held[by], walked[o.ped] = cuff_style(o.ped), true
+                gait(o.ped, held[by], GetEntitySpeed(by))
+                if gripping[by] == held[by] then pin(by, o.ped, held[by]) end
+            end
         end
-        if escorting and not IsEntityPlayingAnim(me, HOLD[1], HOLD[2], 3) and load_dict(HOLD[1]) then
-            TaskPlayAnim(me, HOLD[1], HOLD[2], 8.0, -8.0, -1, 49, HOLD[3], false, false, false)
-            Wait(0)
-            SetEntityAnimCurrentTime(me, HOLD[1], HOLD[2], HOLD[3])
-            SetEntityAnimSpeed(me, HOLD[1], HOLD[2], 0.0)
-        elseif not escorting and holding then
-            StopAnimTask(me, HOLD[1], HOLD[2], 1.0)
+        for ped in pairs(gaits) do
+            if not walked[ped] then
+                if DoesEntityExist(ped) then gait(ped, nil, 0.0) end
+                gaits[ped] = nil
+            end
         end
-        holding = escorting
-        Wait(escorting and 250 or 750)
+        for by in pairs(gripping) do
+            if not held[by] then
+                if DoesEntityExist(by) then grip(by, nil) end
+                gripping[by] = nil
+            end
+        end
+        for by, style in pairs(held) do grip(by, style) end
+        if held[me] then DisableControlAction(0, 21, true) end -- (sprint)
+        Wait(next(held) and 0 or 500)
     end
 end)
+-- Debug: /c3rescort, then move whoever's being walked, live: arrows x and y, PageUp / PageDown z, 1 cm a press; Q / E
+-- turn them, 5 degrees. /c3rescort again: done; the line to paste into ESCORT is in F8. /c3rescort hand: the same keys
+-- move the escorter's hand on their arm instead (TRACK; Q / E: 5 % along it), the TRACK line in F8.
+if Config.Debug then
+    local KEYS = { { 175, 1, 0.01 }, { 174, 1, -0.01 }, { 172, 2, 0.01 }, { 173, 2, -0.01 }, { 10, 3, 0.01 }, { 11, 3, -0.01 },
+                   { 44, 4, 5.0 }, { 38, 4, -5.0 } } -- control, axis, step
+    local tuning = false
+    RegisterCommand('c3rescort', function(_, args)
+        tuning = not tuning
+        local hand = args[1] == 'hand'
+        local held = 0
+        for _, o in pairs(Stop and Stop.occ or {}) do held = held + ((o.escorted and DoesEntityExist(o.ped)) and 1 or 0) end
+        Prompt('stop', 'info', tuning and (hand and 'Hand tuning' or 'Escort tuning') or 'Escort tuning done',
+            not tuning and 'The lines to paste are in F8.' or held == 0 and 'Escort someone, then use the keys.'
+            or hand and 'Arrows: hand right / ahead. PageUp / PageDown: up. Q / E: along their arm. /c3rescort again: done.'
+            or 'Arrows: right / ahead. PageUp / PageDown: up. Q / E: turn. /c3rescort again: done.', 8000)
+        CreateThread(function()
+            while tuning do
+                for _, k in ipairs(KEYS) do
+                    DisableControlAction(0, k[1], true)
+                    if IsDisabledControlJustPressed(0, k[1]) then
+                        local moved = {}
+                        for _, o in pairs(Stop and Stop.occ or {}) do
+                            if o.escorted and DoesEntityExist(o.ped) then
+                                local style = cuff_style(o.ped)
+                                local t = hand and (TRACK[style] or TRACK.back) or ESCORT[style] or ESCORT.back
+                                if not moved[t] then
+                                    moved[t] = true
+                                    -- (TRACK: { at, x, y, z }, the hand that far short of the point, hence the minus)
+                                    local i, d = k[2], k[3]
+                                    if hand then i, d = i % 4 + 1, i == 4 and d / 100 or -d end
+                                    t[i] = math.floor((t[i] + d) * 1000 + 0.5) / 1000
+                                    print(('[c3r] %s %s = { %s },'):format(hand and 'track' or 'escort', style, table.concat(t, ', ')))
+                                end
+                                hold_at(o)
+                            end
+                        end
+                    end
+                end
+                Wait(0)
+            end
+        end)
+    end, false)
+end
+
+-- The cuffs on their wrists: every game puts its own (not networked) on whoever wears them, from the ped's state
+-- bag, and takes them off once the bag or the ped is gone (uncuffed, booked, transported away). One pair per pose and
+-- skeleton (stream/, c3r/models/build_cuffs.py), modelled round the posed wrists in the right hand bone's own space, so
+-- { x, y, z, rx, ry, rz } is nothing; /c3rcuffs (Config.Debug) still nudges them, for a ped built unlike the rest.
+-- GTA's peds come on two skeletons: every man, the online characters and two women on one, 18 cm from collarbone to
+-- shoulder; the other women on a shorter one, 14 cm, whose cuffed wrists sit 7 cm closer together (the _f pair).
+local CUFF_PROP = { bone = 57005, -- SKEL_R_Hand
+                    back = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, model = GetHashKey('c3r_cuffs_back'), model_f = GetHashKey('c3r_cuffs_back_f') },
+                    front = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, model = GetHashKey('c3r_cuffs_front'), model_f = GetHashKey('c3r_cuffs_front_f') } }
+local worn = {} -- [ped] = { prop, style }
+local function attach(prop, ped, style)
+    local t = CUFF_PROP[style] or CUFF_PROP.back
+    AttachEntityToEntity(prop, ped, GetPedBoneIndex(ped, CUFF_PROP.bone), t[1], t[2], t[3], t[4], t[5], t[6],
+        false, false, false, false, 2, true)
+end
+local function put_on(ped, style)
+    local t = CUFF_PROP[style] or CUFF_PROP.back
+    local short = #(GetPedBoneCoords(ped, 10706, 0.0, 0.0, 0.0) - GetPedBoneCoords(ped, 40269, 0.0, 0.0, 0.0)) < 0.16
+    local model = short and t.model_f or t.model -- (SKEL_R_Clavicle to SKEL_R_UpperArm)
+    if not HasModelLoaded(model) then RequestModel(model) return nil end -- (on the next pass)
+    local at = GetEntityCoords(ped)
+    local prop = CreateObject(model, at.x, at.y, at.z, false, false, false)
+    SetEntityCollision(prop, false, false)
+    attach(prop, ped, style)
+    return prop
+end
+local function take_off(ped)
+    if DoesEntityExist(worn[ped].prop) then DeleteEntity(worn[ped].prop) end
+    worn[ped] = nil
+end
+CreateThread(function()
+    while true do
+        -- ponytail: every ped every 500 ms; a state bag change handler if the pool ever gets big enough to show
+        local on = {}
+        for _, ped in ipairs(GetGamePool('CPed')) do
+            local style = NetworkGetEntityIsNetworked(ped) and Entity(ped).state.c3r_cuffs
+            if style then
+                on[ped] = true
+                if worn[ped] and worn[ped].style ~= style then take_off(ped) end
+                if not worn[ped] then
+                    local prop = put_on(ped, style)
+                    if prop then worn[ped] = { prop = prop, style = style } end
+                end
+            end
+        end
+        for ped in pairs(worn) do if not on[ped] then take_off(ped) end end
+        Wait(500)
+    end
+end)
+-- Debug: /c3rcuffs back|front, then move the cuffs on everyone wearing that style, live. Arrows: x and y, PageUp /
+-- PageDown: z, 1 cm a press. Shift held: the same keys turn them instead (rx, ry, rz), 5° a press. /c3rcuffs again:
+-- done; the line to paste into CUFF_PROP is in F8.
+if Config.Debug then
+    local KEYS = { { 175, 1, 1 }, { 174, 1, -1 }, { 172, 2, 1 }, { 173, 2, -1 }, { 10, 3, 1 }, { 11, 3, -1 } } -- control, axis, way
+    local tuning
+    local function show(style)
+        local line = ('%s = { %s },'):format(style, table.concat(CUFF_PROP[style], ', '))
+        print('[c3r] cuffs ' .. line)
+        Prompt('stop', 'info', 'Cuffs: ' .. style, line, 60000)
+    end
+    RegisterCommand('c3rcuffs', function(_, a)
+        if tuning then show(tuning) tuning = nil return end
+        if a[1] ~= 'back' and a[1] ~= 'front' then return print('c3rcuffs back|front') end
+        tuning = a[1]
+        show(tuning)
+        CreateThread(function()
+            while tuning do
+                local t, turn = CUFF_PROP[tuning], IsControlPressed(0, 21) -- (Shift)
+                for _, k in ipairs(KEYS) do
+                    DisableControlAction(0, k[1], true)
+                    if IsDisabledControlJustPressed(0, k[1]) then
+                        local i = k[2] + (turn and 3 or 0)
+                        t[i] = math.floor((t[i] + k[3] * (turn and 5.0 or 0.01)) * 1000 + 0.5) / 1000
+                        for ped, w in pairs(worn) do
+                            if w.style == tuning and DoesEntityExist(ped) then attach(w.prop, ped, tuning) end
+                        end
+                        show(tuning)
+                    end
+                end
+                Wait(0)
+            end
+        end)
+    end, false)
+end
 
 local function nearest_station(p)
     local best, best_d
@@ -1703,7 +1945,7 @@ body = function(s)
                 if o.cuffed then
                     if o.sitting and not IsEntityPlayingAnim(ped, SIT[1], SIT[2], 3) then sit_down(ped)
                     elseif prone(ped) and not IsEntityPlayingAnim(ped, PRONE[1], PRONE[2], 3) then lie_cuffed(ped)
-                    elseif not IsEntityPlayingAnim(ped, 'mp_arresting', 'idle', 3) then cuffed_idle(ped) end
+                    elseif not IsEntityPlayingAnim(ped, cuffed_anim(ped)[1], cuffed_anim(ped)[2], 3) then cuffed_idle(ped) end
                 elseif o.out and not o.fleeing and not o.felony then
                     if WALKS[o.look] and not o.walk then
                         o.walk = true
@@ -1889,7 +2131,7 @@ local function free_ped(net, o)
     if o.callout then
         if o.walk then ResetPedMovementClipset(o.ped, 0.0) end
         TaskClearLookAt(o.ped)
-        if o.cuffed and not o.seated then cuffed_idle(o.ped) end -- (left standing in cuffs: hands stay behind the back)
+        if o.cuffed and not o.seated then cuffed_idle(o.ped) end -- (left standing in cuffs: hands stay cuffed)
         SetPedKeepTask(o.ped, o.cuffed == true)
         -- in cuffs (in the back of the car, or left standing): still this officer's prisoner, on this game. Handed to
         -- another game, they'd lose the cuffs (that game never put them on) and this officer could reach them no more.
@@ -1898,8 +2140,9 @@ local function free_ped(net, o)
     if o.felony then DropFelonyPose(o) end
     if o.cuffed then
         if o.escorted then DetachEntity(o.ped, true, false) end
-        SetEnableHandcuffs(o.ped, false)
-        StopAnimTask(o.ped, 'mp_arresting', 'idle', 1.0)
+        local a = cuffed_anim(o.ped)
+        Cuffs(o.ped, nil)
+        StopAnimTask(o.ped, a[1], a[2], 1.0)
     end
     if o.sitting then StopAnimTask(o.ped, SIT[1], SIT[2], 1.0) end
     if o.walk then ResetPedMovementClipset(o.ped, 0.0) end
@@ -1989,7 +2232,7 @@ local function scram(s)
         if not (Custody[net] or o.transported or o.away) and DoesEntityExist(o.ped) and not IsEntityDead(o.ped) and control(o.ped) then
             if o.felony then DropFelonyPose(o) end
             if o.escorted then DetachEntity(o.ped, true, false) end
-            SetEnableHandcuffs(o.ped, false)
+            Cuffs(o.ped, nil)
             ClearPedTasks(o.ped) -- (the cuffed idle, sitting, hands up)
             o.cuffed, o.escorted, o.felony, o.callout, o.task = false, false, nil, nil, nil -- (free_ped: let go, not kept)
             if IsPedInAnyVehicle(o.ped, false) then TaskLeaveVehicle(o.ped, GetVehiclePedIsIn(o.ped, false), 256) end
@@ -2220,7 +2463,11 @@ local function animate(l)
         local ped = officer and PlayerPedId() or (o and o.ped)
         if not ped or not DoesEntityExist(ped) or IsEntityDead(ped) then return end
         if load_dict('mp_facial') then PlayFacialAnim(ped, 'mic_chatter', 'mp_facial') end
-        if IsPedInAnyVehicle(ped, false) or (o and (o.doing == 'handsup' or o.cuffed or o.fleeing or o.felony)) or (officer and clipboard) then return end
+        if IsPedInAnyVehicle(ped, false) or (officer and clipboard) then return end
+        -- (not someone in cuffs or being cuffed; not the officer mid-cuffing, kneeling, or holding someone by the cuffs)
+        if o and (o.doing == 'handsup' or o.doing == 'cuff' or o.doing == 'uncuff' or o.cuffed or o.fleeing or o.felony) then return end
+        if officer and (IsPedUsingAnyScenario(ped) or gripping[ped] or IsEntityPlayingAnim(ped, 'mp_arresting', 'a_uncuff', 3)
+            or IsEntityPlayingAnim(ped, 'mp_arrest_paired', 'cop_p2_back_left', 3)) then return end
         local dict = is_male(ped) and 'gestures@m@standing@casual' or 'gestures@f@standing@casual'
         local set = GESTURES[officer and 'officer' or 'subject']
         if load_dict(dict) then TaskPlayAnim(ped, dict, set[math.random(#set)], 4.0, -4.0, -1, 48, 0.0, false, false, false) end
