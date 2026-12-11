@@ -3,7 +3,7 @@ game 'gta5'
 
 name 'lwk_control_assets'
 description 'Static files for lwk_control: speech model + runtime, dispatcher voice clips, radio clicks'
-version '0.2.0'
+version '0.3.0'
 author 'LWK DEVELOPMENT'
 license 'CC-BY-NC-SA-4.0'
 

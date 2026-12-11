@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'lwk_evidence'
 description 'Evidence for CODE3RESPONSE: casings, blood, car debris and thrown items where it really happened; pick up, bag at your car, lab results on the MDT'
-version '0.2.0'
+version '0.3.0'
 author 'LWK DEVELOPMENT'
 license 'CC-BY-NC-SA-4.0'
 
