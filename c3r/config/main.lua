@@ -5,6 +5,10 @@ Config = {}
 
 Config.Debug = false
 
+-- The language of the menus, prompts and notifications: a file in config/locales/ (copy en.json to make one).
+-- en, pt-br, fr, de, es, ar, th, tr, ro, pl, id. The MDT follows it. Callouts and what people say stay as written.
+Config.Locale = 'en'
+
 -- /duty toggles your police shift. nil ace = anyone can go on duty; set one (e.g. 'c3r.police')
 -- and grant it with  add_ace group.police c3r.police allow  to restrict it. On a public server, set one: whoever
 -- is on duty can use the MDT's records, the radio's units and /fdp /fdv.

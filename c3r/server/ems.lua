@@ -261,7 +261,7 @@ local function report(src, p, how, hospital)
     local found = {}
     for _, c in ipairs(Body.view(p).found) do found[#found + 1] = { part = PART_NAME[c.part] or c.part, text = c.text, treated = c.fixed } end
     TriggerEvent('c3r:patientReport', src, {
-        person = p.person, complaint = p.call or 'Patient found injured', says = p.say, street = p.street,
+        person = p.person, complaint = p.call or L('Patient found injured'), says = p.say, street = p.street,
         contact = p.started, left_scene = p.left_scene, ended = os.time(), outcome = how, hospital = hospital,
         findings = found, first = p.first_vitals, last = p.monitor and vitals(p) or nil,
         care = p.care or {}, arrested = p.had_arrest == true, rosc = p.had_rosc == true,
@@ -276,7 +276,7 @@ RegisterNetEvent('c3r:ems:use', function(net, part, tool)
     if not p or (part ~= nil and type(part) ~= 'string') or type(tool) ~= 'string' then return end
     local stock = Stock[src] or fill_bag(src)
     if not stock[tool] then return end
-    if stock[tool] == 0 then return send(src, net, p, { kind = 'empty', text = 'None left. Restock at the ambulance.', ms = 0 }) end
+    if stock[tool] == 0 then return send(src, net, p, { kind = 'empty', text = L('None left. Restock at the ambulance.'), ms = 0 }) end
     local had_monitor = p.monitor
     local how, text = Body.act(p, tool, part)
     if SPENT[how] and stock[tool] > 0 then stock[tool] = stock[tool] - 1 end
@@ -356,7 +356,7 @@ RegisterNetEvent('c3r:ems:deliver', function(net, hospital)
     Aboard[src] = nil
     TriggerEvent('c3r:stat', src, 'patients', 1)
     TriggerClientEvent('c3r:ems:handover', src, { minutes = mins, treated = fixed,
-        grade = mins <= fast and 'Excellent work.' or mins <= fair and 'Good work.' or 'They made it. It could have been quicker.' })
+        grade = mins <= fast and L('Excellent work.') or mins <= fair and L('Good work.') or L('They made it. It could have been quicker.') })
 end)
 
 -- ─── one service asking the other for help (client/backup.lua) ─────────────────

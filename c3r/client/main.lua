@@ -32,6 +32,9 @@ function Notify(msg)
     EndTextCommandThefeedPostTicker(false, true)
 end
 
+-- Left Alt held: a target script's eye (ox_target, qb-target...) is up, so c3r's E prompts and E stand aside.
+function AltHeld() return IsControlPressed(0, 19) or IsDisabledControlPressed(0, 19) end
+
 local function on_duty() return LocalPlayer.state.c3rDuty == true end
 
 exports('isOnDuty', on_duty)
@@ -65,7 +68,7 @@ RegisterCommand('+c3r_duty', function()
     SendNUIMessage({ type = 'duty', open = true, on = on_duty(), service = LocalPlayer.state.c3rService, key = KeyName('+c3r_duty', 'F11') })
 end, false)
 RegisterCommand('-c3r_duty', function() end, false)
-RegisterKeyMapping('+c3r_duty', 'Service screen: go on / off duty (c3r)', 'keyboard', Config.DutyKey)
+RegisterKeyMapping('+c3r_duty', L('Service screen: go on / off duty (c3r)'), 'keyboard', Config.DutyKey)
 
 RegisterNUICallback('duty', function(d, cb)
     cb({})
@@ -153,5 +156,5 @@ AddStateBagChangeHandler('c3rDuty', ('player:%d'):format(GetPlayerServerId(Playe
 end)
 
 RegisterNetEvent('c3r:dutyResult', function(ok, reason)
-    if not ok then Notify('~b~C~w~3~r~R~s~ ' .. (reason == 'not_allowed' and 'You are not allowed to go on duty.' or 'Unable.')) end
+    if not ok then Notify('~b~C~w~3~r~R~s~ ' .. (reason == 'not_allowed' and L('You are not allowed to go on duty.') or L('Unable.'))) end
 end)

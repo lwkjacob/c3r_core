@@ -143,7 +143,7 @@ end
 
 local function stop_targeting(reason)
     targeting, locked, asking = false, nil, false
-    if reason then Prompt('target', 'info', 'Pull-over cancelled', reason, 3500) else ClearPrompt('target') end
+    if reason then Prompt('target', 'info', L('Pull-over cancelled'), reason, 3500) else ClearPrompt('target') end
 end
 
 local function target_key() return KeyName('+c3r_target', 'Shift') end
@@ -204,7 +204,7 @@ CreateThread(function()
         if own and locked then
             local c = GetEntityCoords(locked)
             if not DoesEntityExist(locked) or #(c - GetEntityCoords(own)) > Config.Target.lose_distance then
-                stop_targeting('They got too far away.')
+                stop_targeting(L('They got too far away.'))
             else
                 ring(c.x, c.y, c.z - 0.25, 3.6, 210) -- lifted onto the car
                 -- the signal: lights switched on, a tap of the horn, or with the lights already on, the siren
@@ -223,9 +223,9 @@ CreateThread(function()
                 local car = car_under(own, p)
                 if car then
                     locked, siren_was = car, IsVehicleSirenOn(own)
-                    Prompt('target', 'alert', 'Vehicle locked', siren_was
-                        and 'Your lights are on: use the siren or tap the horn to signal the driver to pull over.'
-                        or 'Turn on your lights or siren, or tap the horn, to signal the driver to pull over.')
+                    Prompt('target', 'alert', L('Vehicle locked'), siren_was
+                        and L('Your lights are on: use the siren or tap the horn to signal the driver to pull over.')
+                        or L('Turn on your lights or siren, or tap the horn, to signal the driver to pull over.'))
                 end
             end
             Wait(0)
@@ -276,7 +276,7 @@ function CuffDowned(ped)
     local s = Stop
     local o = s and NetworkGetEntityIsNetworked(ped) and s.occ[PedToNet(ped)]
     if o then return TriggerServerEvent('c3r:stop:act', 'cuff', 'down', o.net) end
-    if s then return Prompt('stop', 'info', 'Busy', 'Finish the stop you are on first.', 4000) end
+    if s then return Prompt('stop', 'info', L('Busy'), L('Finish the stop you are on first.'), 4000) end
     cuff_on_start = { ped = ped, ['until'] = GetGameTimer() + 5000 }
     RequestContact(ped)
 end
@@ -330,15 +330,15 @@ end
 
 -- "Run plate": the record as a card (nil: no such car near enough to have papers made up)
 RegisterNetEvent('c3r:plateResult', function(plate, v)
-    if not v then return Prompt('plate', 'info', 'Plate ' .. tostring(plate), 'No record.', 6000) end
+    if not v then return Prompt('plate', 'info', L('Plate %s'):format(tostring(plate)), L('No record.'), 6000) end
     local bad = v.stolen or v.bolo or v.reg_valid == false or v.ins_valid == false
     local car = table.concat({ v.year or '', v.make or '', v.model or '' }, ' '):gsub('%s+', ' '):match('^%s*(.-)%s*$')
-    local text = ('%s%s. Registered to %s. Registration %s, insurance %s.'):format(car ~= '' and car or 'Vehicle',
-        v.color and (', ' .. v.color:lower()) or '', v.owner or 'nobody on file', v.reg_valid == false and 'EXPIRED' or 'valid',
-        v.ins_valid == false and 'NONE' or 'valid')
-    if v.stolen then text = text .. ' REPORTED STOLEN.' end
-    if v.bolo then text = text .. ' BOLO: ' .. tostring(v.bolo_reason or 'on file') .. '.' end
-    Prompt('plate', bad and 'alert' or 'ok', 'Plate ' .. tostring(v.plate or plate), text, 12000)
+    local text = L('%s%s. Registered to %s. Registration %s, insurance %s.'):format(car ~= '' and car or L('Vehicle'),
+        v.color and (', ' .. v.color:lower()) or '', v.owner or L('nobody on file'), v.reg_valid == false and L('EXPIRED') or L('valid'),
+        v.ins_valid == false and L('NONE') or L('valid'))
+    if v.stolen then text = text .. ' ' .. L('REPORTED STOLEN.') end
+    if v.bolo then text = text .. ' ' .. L('BOLO: %s.'):format(tostring(v.bolo_reason or L('on file'))) end
+    Prompt('plate', bad and 'alert' or 'ok', L('Plate %s'):format(tostring(v.plate or plate)), text, 12000)
 end)
 
 -- A plate run that isn't on file (the server's LookupPlate): the car with that plate near the officer, if any,
@@ -371,7 +371,7 @@ function Targeting() return targeting end -- (client/staged.lua leaves the offic
 function PaPullOver()
     if Stop or asking then return false end
     if not (targeting and locked and DoesEntityExist(locked)) then
-        Prompt('target', 'info', 'Nothing to pull over', ('Lock onto a car with %s first.'):format(target_key()), 3500)
+        Prompt('target', 'info', L('Nothing to pull over'), L('Lock onto a car with %s first.'):format(target_key()), 3500)
         return false
     end
     request_stop(locked)
@@ -387,13 +387,13 @@ local function toggle_target()
     -- off duty or on foot: say nothing (Left Shift is also sprint, so it's pressed all the time)
     if not OnPatrol() or not police_car() then return end
     targeting = true
-    Prompt('target', 'alert', 'Pick a vehicle',
-        ('Drive so the red circle sits under the car you want to stop. %s again to cancel.'):format(target_key()))
+    Prompt('target', 'alert', L('Pick a vehicle'),
+        L('Drive so the red circle sits under the car you want to stop. %s again to cancel.'):format(target_key()))
 end
 
 RegisterCommand('+c3r_target', toggle_target, false)
 RegisterCommand('-c3r_target', function() end, false)
-RegisterKeyMapping('+c3r_target', 'Pick a car to pull over / cancel (c3r)', 'keyboard', Config.TargetKey)
+RegisterKeyMapping('+c3r_target', L('Pick a car to pull over / cancel (c3r)'), 'keyboard', Config.TargetKey)
 
 -- FiveM's key mapping doesn't always fire for Left Shift in a car, so read the game's own control too
 -- (21 is Left Shift). Only while driving on duty, and only for the default key.
@@ -830,7 +830,7 @@ end
 -- walked up to.
 function Assisting(s)
     s.felony, s.towed = s.hint.felony or nil, s.hint.towed or nil -- (joined mid felony stop, or once the tow's been called)
-    Prompt('stop', 'info', 'Assisting', ('You are helping %s on this stop. Walk away to leave it.'):format(s.hint.by or 'another unit'), 6000)
+    Prompt('stop', 'info', L('Assisting'), L('You are helping %s on this stop. Walk away to leave it.'):format(s.hint.by or L('another unit')), 6000)
     if s.hint.contact then CreateThread(function() Wait(100) OpenMenuFor(s.hint.contact) end) end
     CreateThread(function() watch(s) end)
     CreateThread(function() body(s) end)
@@ -890,9 +890,9 @@ RegisterNetEvent('c3r:stop:started', function(veh_net, people, hint, categories)
     end
     local ahead = Config.Pullover.default == 'front'
     if not s.parked then
-        Prompt('stop', 'info', 'Traffic stop',
-            (ahead and 'The driver is going ahead of you. Stop your car and they stop in front of you. Tap %s to change what they do.'
-                or 'The driver is pulling over. Tap %s to change what they do.'):format(KeyName('+c3r_mode', 'U')), 9000)
+        Prompt('stop', 'info', L('Traffic stop'),
+            (ahead and L('The driver is going ahead of you. Stop your car and they stop in front of you. Tap %s to change what they do.')
+                or L('The driver is pulling over. Tap %s to change what they do.')):format(KeyName('+c3r_mode', 'U')), 9000)
     end
     CreateThread(function()
         if s.hint.flee then pursuit(s) elseif s.parked then park(s) elseif ahead then lead(s) else pull_over(s) end
@@ -1207,7 +1207,7 @@ function TASKS.escort(s, o)
         o.escort_by, o.letting_go = doer('escort', o.net), nil -- (the officer, or the partner: see below)
         hold_at(o)
         cuffed_idle(o.ped) -- hands cuffed again: attaching can drop it
-        Prompt('custody', 'info', 'Escorting', 'Walk them into the blue circle at a police station to book them, or put them in your car.', 7000)
+        Prompt('custody', 'info', L('Escorting'), L('Walk them into the blue circle at a police station to book them, or put them in your car.'), 7000)
     else
         DetachEntity(o.ped, true, false)
         o.anchor = GetEntityCoords(o.ped) -- let go of: they stand where they were left
@@ -1469,7 +1469,7 @@ function TASKS.seat(s, o)
     local car = patrol_car(s, me)
     local seat = car and ((IsVehicleSeatFree(car, 1) and 1) or (IsVehicleSeatFree(car, 2) and 2))
     if not seat then
-        return Prompt('mode', 'info', 'No room', 'Get an emergency vehicle within 15 m, with a free back seat.', 4000)
+        return Prompt('mode', 'info', L('No room'), L('Get an emergency vehicle within 15 m, with a free back seat.'), 4000)
     end
     if o.escorted then DetachEntity(o.ped, true, false) end
     o.escorted = false
@@ -1477,8 +1477,8 @@ function TASKS.seat(s, o)
     o.seated, Custody[o.net] = car, { ped = o.ped, car = car }
     local st = nearest_station(GetEntityCoords(car))
     if st then SetNewWaypoint(st.x, st.y) end
-    Prompt('custody', 'info', 'Prisoner in custody',
-        ('Drive to a police station and stop in the blue circle to book them in. Waypoint set: %s.'):format(st and st.name or 'none'), 9000)
+    Prompt('custody', 'info', L('Prisoner in custody'),
+        L('Drive to a police station and stop in the blue circle to book them in. Waypoint set: %s.'):format(st and st.name or L('none')), 9000)
 end
 
 function TASKS.sit(s, o)
@@ -1538,7 +1538,7 @@ local function book(ped, st)
     if NetworkGetEntityIsNetworked(ped) then TriggerServerEvent('c3r:callout:custody', { PedToNet(ped) }, 'booked') end -- (a callout's prisoner)
     NetworkFadeOutEntity(ped, false, true)
     SetTimeout(1500, function() if DoesEntityExist(ped) then DeleteEntity(ped) end end)
-    Prompt('custody', 'ok', 'Prisoner booked', ('Booked into %s.'):format(st.name), 6000)
+    Prompt('custody', 'ok', L('Prisoner booked'), L('Booked into %s.'):format(st.name), 6000)
 end
 
 -- Booked: stopped in a station's blue circle with them in the back, or walked into it with them by the cuffs.
@@ -1702,9 +1702,8 @@ RegisterNetEvent('c3r:felony', function(after_chase)
     CreateThread(function()
         if DoesEntityExist(s.veh) and control(s.veh) then SetVehicleEngineOn(s.veh, false, true, true) end
     end)
-    Prompt('stop', 'alert', after_chase and 'They gave up: felony stop' or 'Felony stop',
-        ('From cover, one at a time: hold %s (PA) and say "walk backwards toward me", "get on your knees", '
-        .. '"passenger, step out of the vehicle". Or press %s. Then walk up and cuff them.'):format(PaKeyName(), KeyName('+c3r_radial', 'G')), 14000)
+    Prompt('stop', 'alert', after_chase and L('They gave up: felony stop') or L('Felony stop'),
+        L('From cover, one at a time: hold %s (PA) and say "walk backwards toward me", "get on your knees", "passenger, step out of the vehicle". Or press %s. Then walk up and cuff them.'):format(PaKeyName(), KeyName('+c3r_radial', 'G')), 14000)
 end)
 
 -- ─── running ──────────────────────────────────────────────────────────────────
@@ -1758,7 +1757,7 @@ local function chase(s, o, mine)
         if near and GetGameTimer() - near > 800 then break end
         if far and GetGameTimer() - far > 10000 then
             o.fleeing, o.escaped, s.lost_on_foot = false, true, true
-            Prompt('stop', 'info', 'Suspect lost', 'They got away.', 5000)
+            Prompt('stop', 'info', L('Suspect lost'), L('They got away.'), 5000)
             return TriggerServerEvent('c3r:stop:pursuit', 'lost', o.net, true)
         end
         Wait(200)
@@ -1778,7 +1777,7 @@ function TASKS.flee(s, o, mine)
         if current(s, o, mine) then give_up(s, o) end
         return
     end
-    Prompt('stop', 'alert', 'Foot pursuit', 'They ran! Catch up with them, or tase them.', 6000)
+    Prompt('stop', 'alert', L('Foot pursuit'), L('They ran! Catch up with them, or tase them.'), 6000)
     chase(s, o, mine)
 end
 
@@ -1840,14 +1839,14 @@ function CancelPursuit()
         end
     end
     if not s.pursuit and not running then return false, 'no_pursuit' end
-    Prompt('stop', 'info', 'Pursuit called off', 'They got away.', 5000)
+    Prompt('stop', 'info', L('Pursuit called off'), L('They got away.'), 5000)
     TriggerServerEvent('c3r:stop:pursuit', 'lost', running or s.ped_net, running ~= nil)
     pcall(function() exports.c3r:cancelPursuitBackup() end)
     return true
 end
 exports('cancelPursuit', CancelPursuit)
 RegisterCommand('cancelpursuit', function()
-    if not CancelPursuit() then Prompt('stop', 'info', 'No pursuit', 'You are not chasing anyone.', 4000) end
+    if not CancelPursuit() then Prompt('stop', 'info', L('No pursuit'), L('You are not chasing anyone.'), 4000) end
 end, false)
 
 -- Pulled over? No: flat out, through the lights, until they're boxed in, wrecked or stuck. Then they give
@@ -1860,14 +1859,14 @@ pursuit = function(s)
     SetDriverAbility(s.ped, 1.0)
     SetDriverAggressiveness(s.ped, 1.0)
     TaskVehicleDriveWander(s.ped, s.veh, 40.0, 786468)
-    Prompt('stop', 'alert', 'Pursuit', 'They are not stopping! Stay with them.', 8000)
+    Prompt('stop', 'alert', L('Pursuit'), L('They are not stopping! Stay with them.'), 8000)
     if not s.blip then -- a flashing red marker on the fleeing car, gone when the chase is
         s.blip = AddBlipForEntity(s.veh)
         SetBlipColour(s.blip, 1)
         SetBlipFlashes(s.blip, true)
         ShowHeadingIndicatorOnBlip(s.blip, true)
         BeginTextCommandSetBlipName('STRING')
-        AddTextComponentSubstringPlayerName('Fleeing suspect')
+        AddTextComponentSubstringPlayerName(L('Fleeing suspect'))
         EndTextCommandSetBlipName(s.blip)
     end
     local far, still
@@ -1880,7 +1879,7 @@ pursuit = function(s)
         if far and GetGameTimer() - far > 10000 then
             local driver = s.occ[s.ped_net]
             if driver then driver.escaped = true end
-            Prompt('stop', 'info', 'Suspect lost', 'They got away.', 5000)
+            Prompt('stop', 'info', L('Suspect lost'), L('They got away.'), 5000)
             return TriggerServerEvent('c3r:stop:pursuit', 'lost', s.ped_net)
         end
         if (still and GetGameTimer() - still > 3000) or GetVehicleEngineHealth(s.veh) < 250.0
@@ -1968,15 +1967,15 @@ end
 -- mode key takes over: lead it on, have it follow, steer it by hand, or halt it where it is.
 
 local MODES = {
-    { id = 'front', label = 'Follow in front', desc = 'They drive ahead of your car. Lead them to a better spot, then Halt.' },
-    { id = 'behind', label = 'Follow behind', desc = 'They follow your car.' },
-    { id = 'steer', label = 'Manual steer', desc = 'The arrow keys drive their car.' },
-    { id = 'halt', label = 'Halt', desc = 'They stop where they are.' },
-    { id = 'cancel', label = 'Stop pullover', desc = 'Let them go. The stop is cancelled.' },
+    { id = 'front', label = L('Follow in front'), desc = L('They drive ahead of your car. Lead them to a better spot, then Halt.') },
+    { id = 'behind', label = L('Follow behind'), desc = L('They follow your car.') },
+    { id = 'steer', label = L('Manual steer'), desc = L('The arrow keys drive their car.') },
+    { id = 'halt', label = L('Halt'), desc = L('They stop where they are.') },
+    { id = 'cancel', label = L('Stop pullover'), desc = L('Let them go. The stop is cancelled.') },
 }
 local MODE_PROMPT = {
-    front = 'The driver is staying in front of you.', behind = 'The driver is following you.',
-    steer = 'You are steering their car with the arrow keys.', halt = 'The driver has stopped.',
+    front = L('The driver is staying in front of you.'), behind = L('The driver is following you.'),
+    steer = L('You are steering their car with the arrow keys.'), halt = L('The driver has stopped.'),
 }
 
 local picking = nil -- index into MODES while the picker is open
@@ -2030,13 +2029,13 @@ end
 local function set_mode(s, id, auto)
     if id == 'cancel' then return TriggerServerEvent('c3r:stop:act', 'cancel') end
     CreateThread(function()
-        if not (control(s.veh) and control(s.ped)) then return Notify('~b~C~w~3~r~R~s~ Unable: no control of the car.') end
+        if not (control(s.veh) and control(s.ped)) then return Notify('~b~C~w~3~r~R~s~ ' .. L('Unable: no control of the car.')) end
         if not IsPedInVehicle(s.ped, s.veh, false) then
-            return Prompt('mode', 'info', 'Driver is out of the car', 'Have them get back in first.', 4000)
+            return Prompt('mode', 'info', L('Driver is out of the car'), L('Have them get back in first.'), 4000)
         end
         local own = GetVehiclePedIsIn(PlayerPedId(), false)
         if (id == 'front' or id == 'behind') and own == 0 then
-            return Prompt('mode', 'info', 'Get in your car', 'They follow your vehicle, so you need to be in it.', 4000)
+            return Prompt('mode', 'info', L('Get in your car'), L('They follow your vehicle, so you need to be in it.'), 4000)
         end
         s.manual, s.stopped, s.auto = true, false, auto -- the automatic pull-over stops steering them from here on
         s.mode = id ~= 'halt' and id or nil
@@ -2054,7 +2053,7 @@ local function set_mode(s, id, auto)
         else
             halt(s)
         end
-        if not auto then Prompt('stop', 'info', MODE_PROMPT[id], ('Tap %s to change mode.'):format(mode_key()), id == 'halt' and 5000 or nil) end
+        if not auto then Prompt('stop', 'info', MODE_PROMPT[id], L('Tap %s to change mode.'):format(mode_key()), id == 'halt' and 5000 or nil) end
     end)
 end
 
@@ -2095,7 +2094,7 @@ end
 
 RegisterCommand('+c3r_mode', function()
     if not Stop or Stop.pursuit or Stop.foot then return end
-    if Stop.assist then return Prompt('mode', 'info', 'Not your stop', 'The officer who made the stop decides what the driver does.', 4000) end
+    if Stop.assist then return Prompt('mode', 'info', L('Not your stop'), L('The officer who made the stop decides what the driver does.'), 4000) end
     if picking then return close_picker() end
     picking = 1 -- Follow in front first
     SendNUIMessage({ type = 'modes', open = true, items = MODES, index = picking, current = Stop.mode or (Stop.stopped and 'halt') })
@@ -2121,7 +2120,7 @@ RegisterCommand('+c3r_mode', function()
     end)
 end, false)
 RegisterCommand('-c3r_mode', function() end, false)
-RegisterKeyMapping('+c3r_mode', 'Traffic stop: what the driver does (c3r)', 'keyboard', Config.ModeKey)
+RegisterKeyMapping('+c3r_mode', L('Traffic stop: what the driver does (c3r)'), 'keyboard', Config.ModeKey)
 
 -- ─── the end of a stop ────────────────────────────────────────────────────────
 
@@ -2286,7 +2285,7 @@ RegisterCommand('+c3r_idcard', function()
     end
 end, false)
 RegisterCommand('-c3r_idcard', function() end, false)
-RegisterKeyMapping('+c3r_idcard', 'Stop: hide / show their ID or registration (c3r)', 'keyboard', Config.IdCardKey or 'BACK')
+RegisterKeyMapping('+c3r_idcard', L('Stop: hide / show their ID or registration (c3r)'), 'keyboard', Config.IdCardKey or 'BACK')
 
 CreateThread(function()
     while true do
@@ -2319,9 +2318,9 @@ RegisterNetEvent('c3r:stop:ended', function(outcome)
         let_go(s)
     end) end
     if outcome == 'cancelled' and s and s.assist then
-        Prompt('stop', 'info', 'Left the stop', 'The other officer carries on with it.', 3500)
+        Prompt('stop', 'info', L('Left the stop'), L('The other officer carries on with it.'), 3500)
     elseif outcome == 'cancelled' and s and not (s.foot or s.parked) then
-        Prompt('stop', 'info', 'Traffic stop cancelled', 'They are free to go.', 3500)
+        Prompt('stop', 'info', L('Traffic stop cancelled'), L('They are free to go.'), 3500)
     end
 end)
 
@@ -2367,7 +2366,7 @@ RegisterNetEvent('c3r:stop:promoted', function()
     local s = Stop
     if not s or not s.assist then return end
     s.assist, s.hint.assist = nil, nil
-    Prompt('stop', 'info', 'Your stop now', 'The officer who made the stop has left it. It is yours.', 6000)
+    Prompt('stop', 'info', L('Your stop now'), L('The officer who made the stop has left it. It is yours.'), 6000)
     CreateThread(function() claim(s) end)
 end)
 
@@ -2414,8 +2413,7 @@ CreateThread(function()
         local s = Stop
         if s and now_in then lead_on(s) end
         if s and was_in and not now_in then
-            Prompt('stop', 'info', 'Traffic stop', ('Walk up and press %s to talk to them. Press %s at their car for the vehicle.')
-                :format(KeyName('+c3r_interact', 'E'), KeyName('+c3r_radial', 'G')), 7000)
+            Prompt('stop', 'info', L('Traffic stop'), L('Walk up and press %s to talk to them. Press %s at their car for the vehicle.'):format(KeyName('+c3r_interact', 'E'), KeyName('+c3r_radial', 'G')), 7000)
             if s.manual and not s.auto and not s.stopped and IsPedInVehicle(s.ped, s.veh, false) then
                 CreateThread(function()
                     if control(s.veh) and control(s.ped) then
@@ -2430,7 +2428,7 @@ CreateThread(function()
     end
 end)
 
-RegisterNetEvent('c3r:stop:refused', function(why) Prompt('target', 'info', 'Unable', tostring(why), 4000) end)
+RegisterNetEvent('c3r:stop:refused', function(why) Prompt('target', 'info', L('Unable'), tostring(why), 4000) end)
 
 -- c3r restarting mid-stop: don't leave a car stuck undriveable by the road
 AddEventHandler('onResourceStop', function(res)
@@ -2505,7 +2503,7 @@ local function speak_next()
     local ms = 1800 + #l.text * 55
     animate(l)
     -- (top centre, on the page: no length limit, and clear of the minimap and anything at the bottom)
-    SendNUIMessage({ type = 'subtitle', who = l.who == 'officer' and 'You' or l.who, officer = l.who == 'officer', text = l.text, ms = ms })
+    SendNUIMessage({ type = 'subtitle', who = l.who == 'officer' and L('You') or l.who, officer = l.who == 'officer', text = l.text, ms = ms })
     SetTimeout(l.who == 'officer' and 1300 or ms, speak_next)
 end
 
@@ -2518,10 +2516,11 @@ end)
 RegisterNetEvent('c3r:stop:idcard', function(p)
     if p.plate then -- whose car it is: often not the driver's (a relative's, or stolen)
         local own = p.owner and p.owner == (p.first .. ' ' .. p.last)
-        Notify(('~b~REGISTRATION~s~ %s~n~Registered owner: %s'):format(p.plate,
-            own and 'the driver' or ((p.owner or 'unknown') .. ' ~o~(not the driver)~s~')))
+        Notify(L('~b~REGISTRATION~s~ %s~n~Registered owner: %s'):format(p.plate,
+            own and L('the driver') or L('%s ~o~(not the driver)~s~'):format(p.owner or L('unknown'))))
     end
-    Notify('~b~LICENSE~s~ ' .. (p.dl == 'Valid' and '~g~VALID' or ('~r~' .. tostring(p.dl or 'NONE'):upper())))
+    local dl = ({ Valid = L('VALID'), None = L('NONE'), Suspended = L('SUSPENDED'), Revoked = L('REVOKED'), Expired = L('EXPIRED') })[p.dl or 'None']
+    Notify(L('~b~LICENSE~s~ %s'):format((p.dl == 'Valid' and '~g~' or '~r~') .. (dl or tostring(p.dl):upper())))
     CreateThread(function()
         local o = Stop and p.net and Stop.occ[p.net]
         p.photo = headshot(o and o.ped)
@@ -2602,7 +2601,7 @@ function TowCar(car, s)
     end
     local tm, dm = load_model(Config.Tow.truck), load_model(Config.Tow.driver)
     if not DoesEntityExist(car) or not tm or not dm then
-        pcall(function() exports.lwk_control:say(nil, 'Tow truck unavailable.') end)
+        pcall(function() exports.lwk_control:say(nil, L('Tow truck unavailable.')) end)
         return untow()
     end
     local c, fwd = GetEntityCoords(car), GetEntityForwardVector(car)
@@ -2613,7 +2612,7 @@ function TowCar(car, s)
     if (-math.sin(r)) * (c.x - node.x) + math.cos(r) * (c.y - node.y) < 0 then h = (h + 180.0) % 360.0 end -- facing the car
     local truck = CreateVehicle(tm, node.x, node.y, node.z + 0.5, h, true, false)
     if truck == 0 then
-        pcall(function() exports.lwk_control:say(nil, 'Tow truck unavailable.') end)
+        pcall(function() exports.lwk_control:say(nil, L('Tow truck unavailable.')) end)
         return untow()
     end
     local driver = CreatePedInsideVehicle(truck, 26, dm, -1, true, false)
@@ -2715,12 +2714,12 @@ function TowCar(car, s)
             true, true, false, true, 0, true)
     end
     if loaded then
-        Prompt('tow', 'ok', 'Vehicle loaded', 'The tow truck is taking it to the impound lot.', 5000)
+        Prompt('tow', 'ok', L('Vehicle loaded'), L('The tow truck is taking it to the impound lot.'), 5000)
         if NetworkGetEntityIsNetworked(car) then
             TriggerServerEvent('c3r:tow:loaded', NetworkGetNetworkIdFromEntity(car)) -- (a wanted car: it's been found; a call's car: gone)
         end
     else
-        pcall(function() exports.lwk_control:say(nil, 'Tow truck unable to load the vehicle.') end)
+        pcall(function() exports.lwk_control:say(nil, L('Tow truck unable to load the vehicle.')) end)
         untow()
     end
     Wait(2000)
@@ -2744,7 +2743,7 @@ RegisterNetEvent('c3r:stop:tow', function()
     local s = Stop
     if not s or s.towed then return end
     s.towed = true
-    Prompt('tow', 'info', 'Tow requested', 'A tow truck is on its way.', 6000)
+    Prompt('tow', 'info', L('Tow requested'), L('A tow truck is on its way.'), 6000)
     CreateThread(function() TowCar(s.veh, s) end)
 end)
 
@@ -2791,9 +2790,9 @@ RegisterCommand('fdp', function()
     local me = PlayerPedId()
     local function keep(p) return p ~= me and not IsPedAPlayer(p) and not IsPartner(p) end -- (an officer's partner stays)
     local aimed = AimedPed()
-    if aimed and IsPartner(aimed) then return Prompt('stop', 'info', 'Partner', "An officer's partner can't be removed: dismiss them.", 3000) end
+    if aimed and IsPartner(aimed) then return Prompt('stop', 'info', L('Partner'), L("An officer's partner can't be removed: dismiss them."), 3000) end
     local ped = aimed or nearest_in('CPed', keep)
-    if not ped then return Prompt('stop', 'info', 'Nobody close', 'Nobody within 8 m to remove.', 3000) end
+    if not ped then return Prompt('stop', 'info', L('Nobody close'), L('Nobody within 8 m to remove.'), 3000) end
     force_delete(ped)
 end, false)
 
@@ -2805,7 +2804,7 @@ RegisterCommand('fdv', function()
         end
         return true
     end)
-    if not veh then return Prompt('stop', 'info', 'No vehicle close', 'No empty or AI vehicle within 8 m.', 3000) end
+    if not veh then return Prompt('stop', 'info', L('No vehicle close'), L('No empty or AI vehicle within 8 m.'), 3000) end
     for seat = -1, GetVehicleMaxNumberOfPassengers(veh) - 1 do
         local p = GetPedInVehicleSeat(veh, seat)
         if p ~= 0 then force_delete(p) end

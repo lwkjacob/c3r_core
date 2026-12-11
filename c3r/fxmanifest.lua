@@ -21,6 +21,7 @@ shared_scripts { -- config/main.lua first: it makes Config
     'config/ems.lua',
     'config/callouts.lua',
     'config/presence.lua',
+    'shared/locale.lua', -- after the config: Config.Locale
 }
 
 server_scripts {
@@ -39,7 +40,6 @@ server_scripts {
     'server/presence.lua',
     'callouts/*.lua', -- the calls (server only: the truth never reaches a game)
     'callouts/ems/*.lua', -- medics' calls
-    'callouts/taskings/*.lua', -- special taskings: asked for on the radio, never put out
     'server/config_labels.lua',
     'server/config_edit.lua',
 }
@@ -69,4 +69,4 @@ data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_front.ytyp'
 data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_back_f.ytyp'
 data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_front_f.ytyp'
 
-files { 'nui/index.html', 'nui/img/code3response.png', 'nui/voice/*.ogg' }
+files { 'nui/index.html', 'nui/img/code3response.png', 'nui/voice/*.ogg', 'config/locales/*.json' }

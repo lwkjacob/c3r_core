@@ -34,6 +34,9 @@ end)
 
 function ClearPrompt(id) SendNUIMessage({ type = 'prompt', id = id, clear = true }) end
 
+-- The page asks for the server's language when it loads (shared/locale.lua).
+RegisterNUICallback('locale', function(_, cb) cb(Lang) end)
+
 -- A menu just closed: keep what closed it from reaching the game. Esc would open the pause menu, and a click that
 -- picked an option is still held down when the game gets the mouse back: attack and melee wait until it's let go.
 local ATTACK = { 24, 25, 140, 141, 142, 257, 263, 264 }

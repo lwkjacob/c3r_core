@@ -33,6 +33,9 @@ local function notify(msg)
 end
 RegisterNetEvent('lwk_stopstick:notify', notify)
 
+-- Left Alt held: a target script's eye is up, so our E prompt and E stand aside.
+local function alt() return IsControlPressed(0, 19) or IsDisabledControlPressed(0, 19) end
+
 local function help(msg)
     BeginTextCommandDisplayHelp('STRING')
     AddTextComponentSubstringPlayerName(msg)
@@ -337,7 +340,7 @@ CreateThread(function()
 
             local h = myHold()
             local s = not IsPedInAnyVehicle(ped, false) and nearestStick(pos, 2.0)
-            if s and (not h or (h.s == 'cord' and h.id == s.id)) then
+            if s and not alt() and (not h or (h.s == 'cord' and h.id == s.id)) then
                 help(T.pickup)
                 if IsControlJustPressed(0, 38) then
                     loadDict('pickup_object')

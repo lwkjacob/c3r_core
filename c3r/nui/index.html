@@ -286,10 +286,17 @@
                display: flex; flex-direction: column; align-items: center; transform: translateY(0); transition: transform .2s var(--ease), box-shadow .2s; }
         #duty.open .svc { animation: svc-in .5s var(--ease) both; }
         .svc .art { position: relative; width: 100%; height: 170px; display: grid; place-items: center; overflow: hidden;
-                    background: radial-gradient(circle at 50% 120%, var(--tint) 0, transparent 70%),
-                                linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0)); }
-        .svc .art::before { content: ''; position: absolute; inset: 0; opacity: .35;
-                            background: repeating-radial-gradient(circle at 50% 120%, rgba(255, 255, 255, .22) 0 1px, transparent 1px 12px); }
+                    /* glow behind the emblem (the negative stop starts it at about half strength), the tint rising from below,
+                       then the lightbar's two colours (--f1/--f2) in the top corners */
+                    background: radial-gradient(circle 90px at 50% 50%, var(--tint) -110px, transparent 90px),
+                                radial-gradient(circle at 50% 120%, var(--tint) 0, transparent 70%),
+                                linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0)),
+                                radial-gradient(circle 130px at 0 0, var(--f1), transparent),
+                                radial-gradient(circle 130px at 100% 0, var(--f2), transparent); }
+        /* a lit bottom edge over a dark city skyline */
+        .svc .art::before { content: ''; position: absolute; inset: 0;
+                            background: linear-gradient(90deg, transparent, var(--tint), transparent) bottom / 100% 2px no-repeat,
+                                        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 250 42' preserveAspectRatio='none'%3E%3ClinearGradient id='s' x2='0' y2='1'%3E%3Cstop stop-color='%2305070b' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%2305070b' stop-opacity='.2'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23s)' d='M0 42V28H10V20H20V24H30V12H40V16H50V30H60V22H70V8H80V2H90V18H100V26H110V14H120V20H130V32H140V24H150V16H160V6H170V22H180V28H190V18H200V12H210V26H220V20H230V30H240V24H250V42z'/%3E%3C/svg%3E") bottom / 100% 42px no-repeat; }
         .svc .art svg { position: relative; width: 86px; height: 86px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .45)); }
         .svc .name { margin-top: 18px; font-size: 19px; font-weight: 700; letter-spacing: .02em; }
         .svc .line { margin: 6px 22px 0; color: rgba(255, 255, 255, .78); font-size: 13px; line-height: 1.4; }
@@ -600,27 +607,27 @@
     <div class="stage" role="dialog" aria-label="Select service">
         <h1>Select service</h1>
         <div class="cards">
-            <button class="svc glass" type="button" data-svc="police" style="--tint: rgba(64, 120, 255, .55); animation-delay: .05s">
-                <div class="art"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6 52 13v16c0 13-8.5 23-20 29C20.5 52 12 42 12 29V13z"/><path d="M32 20l3.6 7.4 8.1 1.2-5.9 5.7 1.4 8.1L32 38.6l-7.2 3.8 1.4-8.1-5.9-5.7 8.1-1.2z"/></svg></div>
+            <button class="svc glass" type="button" data-svc="police" style="--tint: rgba(64, 120, 255, .55); --f1: rgba(240, 32, 46, .45); --f2: rgba(47, 107, 255, .45); animation-delay: .05s">
+                <div class="art"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M32 5 52 11v17c0 14-8.5 24-20 31C20.5 52 12 42 12 28V11z"/><path d="M32 11.5 46.5 16v12.5c0 10.5-6.5 18.5-14.5 24-8-5.5-14.5-13.5-14.5-24V16z" fill="#4078ff" fill-opacity=".35"/><path d="M32 20.5l2.35 6.26 6.68.3-5.23 4.18 1.78 6.45L32 34l-5.58 3.69 1.78-6.45-5.23-4.18 6.68-.3z" fill="#fff"/></svg></div>
                 <div class="name">Police</div>
                 <div class="line">Traffic stops, pursuits and arrests. Keep the streets of San Andreas safe.</div>
                 <div class="go">Go on duty</div>
             </button>
-            <button class="svc glass" type="button" data-svc="ambulance" style="--tint: rgba(80, 220, 140, .45); animation-delay: .12s">
-                <div class="art"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="20" width="36" height="24" rx="3"/><path d="M42 26h8l8 9v9H42"/><circle cx="17" cy="46" r="5"/><circle cx="49" cy="46" r="5"/><path d="M24 26v12M18 32h12"/></svg></div>
+            <button class="svc glass" type="button" data-svc="ambulance" style="--tint: rgba(80, 220, 140, .45); --f1: rgba(240, 32, 46, .45); --f2: rgba(255, 255, 255, .4); animation-delay: .12s">
+                <div class="art"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M26 6h12v15.61l13.52-7.81 6 10.4L44 32l13.52 7.8-6 10.4L38 42.39V58H26V42.39L12.48 50.2l-6-10.4L20 32 6.48 24.2l6-10.4L26 21.61z" fill="#50dc8c" fill-opacity=".35"/><path d="M32 13v39"/><path d="M35.5 18C28 18 28 24 32 25.5s4 6.5 0 8-4 6.5 0 8 3 4.5 0 6"/><circle cx="36" cy="18" r="1.8" fill="#fff"/></svg></div>
                 <div class="name">Ambulance</div>
                 <div class="line">Treat the injured and get them to hospital in time.</div>
                 <div class="go">Go on duty</div>
             </button>
-            <button class="svc glass" type="button" disabled style="--tint: rgba(255, 110, 60, .5); animation-delay: .19s">
-                <div class="art"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M32 58c-11 0-18-7-18-17 0-9 7-13 9-22 4 4 6 8 6 13 3-3 4-8 3-14 9 6 16 14 16 24 0 9-6 16-16 16z"/><path d="M32 58c-5 0-8-3-8-8 0-4 3-6 4-10 3 3 4 5 4 8 2-2 3-4 3-6 3 3 5 5 5 9 0 4-3 7-8 7z"/></svg></div>
+            <button class="svc glass" type="button" disabled style="--tint: rgba(255, 110, 60, .5); --f1: rgba(240, 32, 46, .45); --f2: rgba(255, 176, 60, .45); animation-delay: .19s">
+                <div class="art"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M24 24Q27 13 17 6L32 12 47 6Q37 13 40 24Q51 27 58 17L52 32 58 47Q51 37 40 40Q37 51 47 58L32 52 17 58Q27 51 24 40Q13 37 6 47L12 32 6 17Q13 27 24 24z" fill="#ff6e3c" fill-opacity=".35"/><path d="M32 22c3 4 5.5 6.5 5.5 10.5S35 40 32 40s-5.5-2.5-5.5-6c0-2.5 1.5-4 2.5-5.5.5 2 1.5 2.7 2.5 3 0-3.5-.5-6.5.5-9.5z" fill="#fff"/></svg></div>
                 <div class="name">Fire</div>
                 <div class="line">Fight fires and pull people out of wrecks.</div>
                 <div class="go">Go on duty</div>
                 <div class="soon">Coming soon</div>
             </button>
-            <button class="svc glass" type="button" disabled style="--tint: rgba(250, 190, 60, .5); animation-delay: .26s">
-                <div class="art"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 44V30h18l6 7h12v7"/><path d="M22 30v-8h-6l-5 8"/><path d="M40 37 52 16"/><path d="M52 16v12a4 4 0 1 1-4.5 4"/><circle cx="12" cy="46" r="5"/><circle cx="32" cy="46" r="5"/><path d="M17 46h10"/></svg></div>
+            <button class="svc glass" type="button" disabled style="--tint: rgba(250, 190, 60, .5); --f1: rgba(255, 176, 60, .45); --f2: rgba(255, 176, 60, .45); animation-delay: .26s">
+                <div class="art"><svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M32 6 54.52 19v26L32 58 9.48 45V19z" fill="#fabe3c" fill-opacity=".35"/><circle cx="35" cy="18.5" r="3.5"/><path d="M35 23.5V41a7 7 0 0 1-14 0" stroke-width="5"/><path d="M18.5 41.5h5V34z" fill="#fff" stroke-width="1.5"/></svg></div>
                 <div class="name">Tow</div>
                 <div class="line">Clear the roads and take the cars to impound.</div>
                 <div class="go">Go on duty</div>
@@ -928,6 +935,25 @@
     }).catch(() => {});
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+    // The server's language (c3r/shared/locale.lua): English text -> its translation. tr('Cancel %s', x) fills each %s in turn.
+    let LANG = {};
+    const N = (s) => s; // marks text that tr() turns at the moment it's shown (for en.json)
+    const tr = (s, ...a) => { const out = LANG[s] || s; let i = 0; return a.length ? out.replace(/%s/g, () => a[i++] ?? '') : out; };
+    // The page's own words, once the language is in. Not the ID card and title (papers of the world) or /c3rconfig.
+    function translatePage() {
+        const mine = (el) => el && !el.closest('#idwrap, #cfg, script, style');
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+            const s = n.nodeValue.trim();
+            if (LANG[s] && mine(n.parentElement)) n.nodeValue = n.nodeValue.replace(s, LANG[s]);
+        }
+        for (const el of document.querySelectorAll('[aria-label], [placeholder]')) {
+            if (!mine(el)) continue;
+            for (const a of ['aria-label', 'placeholder']) if (LANG[el.getAttribute(a)]) el.setAttribute(a, LANG[el.getAttribute(a)]);
+        }
+    }
+    post('locale').then((r) => r && r.json()).then((d) => { if (d && !Array.isArray(d)) { LANG = d; translatePage(); } }).catch(() => {});
+
     const ICONS = {
         info: '<path d="M5 17h14l-1.5-6.5A2 2 0 0 0 15.6 9H8.4a2 2 0 0 0-1.9 1.5zM7 17v2M17 17v2M8 13h.01M16 13h.01"/>',
         alert: '<path d="M7 18v-6a5 5 0 0 1 10 0v6M5 18h14M12 3v2M4.2 7.2l1.4 1.4M19.8 7.2l-1.4 1.4"/>',
@@ -983,9 +1009,9 @@
         if (mode !== hintMode) {
             hintMode = mode;
             el.innerHTML = d.browse
-                ? `<span class="kbd">←</span><span class="kbd">→</span><span><span class="who">${esc(d.who)}</span> · ${d.index} of ${d.count}</span>
-                   <span class="sep"></span><span class="kbd wide">Enter</span><span>Talk</span>`
-                : `<span class="kbd">${esc(d.key)}</span><span>Interact with the person nearby</span>`;
+                ? `<span class="kbd">←</span><span class="kbd">→</span><span><span class="who">${esc(d.who)}</span> · ${esc(tr('%s of %s', d.index, d.count))}</span>
+                   <span class="sep"></span><span class="kbd wide">Enter</span><span>${esc(tr('Talk'))}</span>`
+                : `<span class="kbd">${esc(d.key)}</span><span>${esc(tr('Interact with the person nearby'))}</span>`;
         }
         el.classList.add('show');
     }
@@ -997,7 +1023,7 @@
         $('modelist').innerHTML = d.items.map((m, i) => `
             <div class="mode${i + 1 === d.index ? ' sel' : ''}${m.id === 'cancel' ? ' danger' : ''}" role="option"
                  aria-selected="${i + 1 === d.index}">
-                <span class="name">${esc(m.label)}</span>${m.id === d.current ? '<span class="now">Now</span>' : '<span></span>'}
+                <span class="name">${esc(m.label)}</span>${m.id === d.current ? `<span class="now">${esc(tr('Now'))}</span>` : '<span></span>'}
                 <span class="desc">${esc(m.desc)}</span>
             </div>`).join('');
     }
@@ -1610,98 +1636,100 @@
     // The levels of the person's menu, from what's true of them now. off: why it can't be done (greyed).
     function personLevel(s, at) {
         const out = s.out, inCar = !s.out, cuffed = s.cuffed, seated = s.seated;
-        const getOut = inCar || seated ? 'Get them out first' : '';
+        const getOut = inCar || seated ? tr('Get them out first') : '';
         if (!at && s.medic) return { title: s.who, items: [ // a medic talks to people, no more
-            { label: 'Questions', icon: 'talk', to: 'cats', badge: s.questions.filter(fresh).length || '', badgeNew: true,
-              desc: 'Ask them what happened.' },
-            { label: 'Free to go', icon: 'wave', action: 'release', desc: 'Leave them to it.' },
-            { label: 'Backup', icon: 'radio', to: 'backup', desc: 'Call a unit to the scene through dispatch.' },
+            { label: tr('Questions'), icon: 'talk', to: 'cats', badge: s.questions.filter(fresh).length || '', badgeNew: true,
+              desc: tr('Ask them what happened.') },
+            { label: tr('Free to go'), icon: 'wave', action: 'release', desc: tr('Leave them to it.') },
+            { label: tr('Backup'), icon: 'radio', to: 'backup', desc: tr('Call a unit to the scene through dispatch.') },
         ] };
         if (!at) return { title: `${s.who}${cuffed ? ' · In custody' : ''}`, items: [
-            { label: 'Greet', icon: 'wave', action: 'greet', desc: 'Say hello and explain why you stopped them.' },
-            { label: 'Asking for ID', icon: 'id', action: 'licence',
-              desc: s.role === 'driver' ? 'Their licence and registration.' : 'Their identification.' },
-            { label: 'Questions', icon: 'talk', to: 'cats', badge: s.questions.filter(fresh).length || '', badgeNew: true,
-              desc: 'Ask them something. What they say opens follow-ups.' },
+            { label: tr('Greet'), icon: 'wave', action: 'greet', desc: tr('Say hello and explain why you stopped them.') },
+            { label: tr('Asking for ID'), icon: 'id', action: 'licence',
+              desc: s.role === 'driver' ? tr('Their licence and registration.') : tr('Their identification.') },
+            { label: tr('Questions'), icon: 'talk', to: 'cats', badge: s.questions.filter(fresh).length || '', badgeNew: true,
+              desc: tr('Ask them something. What they say opens follow-ups.') },
             s.questions.some((q) => q.cat === 'tell')
-                ? { label: 'Tell them', icon: 'file', to: 'q:tell:0', desc: "What's happening and why: a tow, an arrest, their papers." } : null,
-            { label: 'Tests', icon: 'test', to: 'tests', desc: 'Breathalyzer, drug swab, field sobriety.' },
-            { label: 'Search', icon: 'search', action: 'frisk', off: getOut, desc: 'Pat them down for weapons and contraband.' },
-            cuffed ? { label: 'Custody', icon: 'cuffs', to: 'custody', desc: 'Escort them, seat them in your car, or uncuff them.' }
-                   : { label: 'Handcuffing', icon: 'cuffs', to: 'cuffs', off: out ? '' : 'Get them out first',
-                       desc: 'Arrest them: calmly, hands in front, or the hard way.' },
-            { label: 'Orders', icon: 'hand', to: 'orders', desc: cuffed ? 'Get out of here.' : 'Out of the car, back in, follow, hands up, free to go, get out of here.' },
-            cuffed ? null : { label: 'Issue Violation', icon: 'ticket', to: 'outcome', desc: 'A warning or a ticket.' },
-            { label: 'Backup', icon: 'radio', to: 'backup', desc: 'Call a unit to the scene through dispatch.' },
+                ? { label: tr('Tell them'), icon: 'file', to: 'q:tell:0', desc: tr("What's happening and why: a tow, an arrest, their papers.") } : null,
+            { label: tr('Tests'), icon: 'test', to: 'tests', desc: tr('Breathalyzer, drug swab, field sobriety.') },
+            { label: tr('Search'), icon: 'search', action: 'frisk', off: getOut, desc: tr('Pat them down for weapons and contraband.') },
+            cuffed ? { label: tr('Custody'), icon: 'cuffs', to: 'custody', desc: tr('Escort them, seat them in your car, or uncuff them.') }
+                   : { label: tr('Handcuffing'), icon: 'cuffs', to: 'cuffs', off: out ? '' : tr('Get them out first'),
+                       desc: tr('Arrest them: calmly, hands in front, or the hard way.') },
+            { label: tr('Orders'), icon: 'hand', to: 'orders', desc: cuffed ? tr('Get out of here.') : tr('Out of the car, back in, follow, hands up, free to go, get out of here.') },
+            cuffed ? null : { label: tr('Issue Violation'), icon: 'ticket', to: 'outcome', desc: tr('A warning or a ticket.') },
+            { label: tr('Backup'), icon: 'radio', to: 'backup', desc: tr('Call a unit to the scene through dispatch.') },
         ].filter(Boolean) };
         // a unit already on its way: called off from the same place
         const bk = (kind, label, icon, desc) => (s.active || {})[kind]
-            ? { label: `Cancel ${label.toLowerCase()}`, icon, action: 'backup', arg: `cancel:${kind}`, desc: 'Call it off.' }
+            ? { label: tr('Cancel %s', label.toLowerCase()), icon, action: 'backup', arg: `cancel:${kind}`, desc: tr('Call it off.') }
             : { label, icon, action: 'backup', arg: kind, desc };
-        if (at === 'backup') return { title: 'Backup', items: [
-            bk('police', 'Prisoner transport', 'cuffs', 'Takes whoever is in cuffs or in your back seat.'),
-            bk('ambulance', 'Ambulance', 'medic', 'Paramedics treat anyone hurt here.'),
-            bk('coroner', 'Coroner', 'file', 'Takes the dead away.'),
-            bk('taxi', 'Taxi', 'car', 'Collects anyone left without a ride.'),
-            bk('dot', 'DOT crew', 'wrench', 'Sweeps debris off the road.'),
+        if (at === 'backup') return { title: tr('Backup'), items: [
+            bk('police', tr('Prisoner transport'), 'cuffs', tr('Takes whoever is in cuffs or in your back seat.')),
+            bk('ambulance', tr('Ambulance'), 'medic', tr('Paramedics treat anyone hurt here.')),
+            bk('coroner', tr('Coroner'), 'file', tr('Takes the dead away.')),
+            bk('taxi', tr('Taxi'), 'car', tr('Collects anyone left without a ride.')),
+            bk('dot', tr('DOT crew'), 'wrench', tr('Sweeps debris off the road.')),
         ] };
-        if (at === 'tests') return { title: 'Tests', items: [
-            { label: 'Breathalyzer', icon: 'test', action: 'breath', desc: 'Breath test for alcohol.' },
-            { label: 'Drug test', icon: 'test', action: 'drugs', desc: 'Mouth swab for drugs.' },
-            { label: 'Field sobriety', icon: 'walk', action: 'sobriety', off: cuffed ? 'In cuffs' : getOut,
-              desc: 'Eyes, walk-and-turn, one-leg stand.' },
+        if (at === 'tests') return { title: tr('Tests'), items: [
+            { label: tr('Breathalyzer'), icon: 'test', action: 'breath', desc: tr('Breath test for alcohol.') },
+            { label: tr('Drug test'), icon: 'test', action: 'drugs', desc: tr('Mouth swab for drugs.') },
+            { label: tr('Field sobriety'), icon: 'walk', action: 'sobriety', off: cuffed ? tr('In cuffs') : getOut,
+              desc: tr('Eyes, walk-and-turn, one-leg stand.') },
+            ...(Array.isArray(s.tests) ? s.tests : []).map((t) => ({ label: String(t.label), icon: t.icon || 'test',
+              action: 'addon_test', arg: t.id, off: t.off || undefined, desc: t.desc ? String(t.desc) : '' })), // (add-ons': setTest)
         ] };
-        if (at === 'orders') return { title: 'Orders', items: [
-            cuffed ? null : seated ? { label: 'Get out', icon: 'out', action: 'unseat', desc: 'Order them out of the vehicle.' }
+        if (at === 'orders') return { title: tr('Orders'), items: [
+            cuffed ? null : seated ? { label: tr('Get out'), icon: 'out', action: 'unseat', desc: tr('Order them out of the vehicle.') }
                 : s.foot ? null
-                : out ? { label: 'Back in vehicle', icon: 'in', action: 'back', desc: 'Send them back to their seat.' }
-                : { label: 'Get out', icon: 'out', action: 'exit', desc: 'Order them out of the vehicle.' },
-            cuffed ? null : s.following ? { label: 'Stay here', icon: 'hand', action: 'stay', desc: 'Stop them following you.' }
-                        : { label: 'Follow me', icon: 'follow', action: 'follow', off: out ? '' : 'Get them out first',
-                            desc: 'Have them walk with you.' },
-            cuffed ? null : { label: 'Hands up', icon: 'handsup', action: 'handsup', desc: 'Order them to show their hands.' },
-            cuffed ? null : { label: 'Free to go', icon: 'wave', action: 'release', desc: 'End the stop. They go on their way.' },
-            { label: 'Get out of here', icon: 'walk', action: 'scram', desc: 'Ends it, whatever state they are in. Cuffs off, everyone runs.' },
+                : out ? { label: tr('Back in vehicle'), icon: 'in', action: 'back', desc: tr('Send them back to their seat.') }
+                : { label: tr('Get out'), icon: 'out', action: 'exit', desc: tr('Order them out of the vehicle.') },
+            cuffed ? null : s.following ? { label: tr('Stay here'), icon: 'hand', action: 'stay', desc: tr('Stop them following you.') }
+                        : { label: tr('Follow me'), icon: 'follow', action: 'follow', off: out ? '' : tr('Get them out first'),
+                            desc: tr('Have them walk with you.') },
+            cuffed ? null : { label: tr('Hands up'), icon: 'handsup', action: 'handsup', desc: tr('Order them to show their hands.') },
+            cuffed ? null : { label: tr('Free to go'), icon: 'wave', action: 'release', desc: tr('End the stop. They go on their way.') },
+            { label: tr('Get out of here'), icon: 'walk', action: 'scram', desc: tr('Ends it, whatever state they are in. Cuffs off, everyone runs.') },
         ].filter(Boolean) };
-        if (at === 'cuffs') return { title: 'Handcuffing', items: [
-            { label: 'Cuff', icon: 'cuffs', action: 'cuff', arg: 'calm', desc: 'Calmly, hands behind their back. They may still run.' },
-            { label: 'Front cuff', icon: 'cuffs', action: 'cuff', arg: 'front',
-              desc: 'Calmly, hands in front: for the hurt, the old or the cooperative. They may still run.' },
-            { label: 'Aggressive cuff', icon: 'cuffs', action: 'cuff', arg: 'hard', desc: 'Grab them and cuff them. No chance to run.' },
+        if (at === 'cuffs') return { title: tr('Handcuffing'), items: [
+            { label: tr('Cuff'), icon: 'cuffs', action: 'cuff', arg: 'calm', desc: tr('Calmly, hands behind their back. They may still run.') },
+            { label: tr('Front cuff'), icon: 'cuffs', action: 'cuff', arg: 'front',
+              desc: tr('Calmly, hands in front: for the hurt, the old or the cooperative. They may still run.') },
+            { label: tr('Aggressive cuff'), icon: 'cuffs', action: 'cuff', arg: 'hard', desc: tr('Grab them and cuff them. No chance to run.') },
         ] };
-        if (at === 'custody') return { title: 'Custody', items: [
-            seated ? { label: 'Take out', icon: 'out', action: 'unseat', desc: 'Out of the back of your car.' }
-                   : { label: 'Put in car', icon: 'car', action: 'seat', desc: 'In the back of your patrol car, to be booked.' },
-            { label: s.escorted ? 'Let go' : 'Escort', icon: s.escorted ? 'wave' : 'escort', action: 'escort',
-              off: seated ? 'In your car' : '', desc: s.escorted ? 'Stop holding them.' : 'Hold their arm and walk them with you.' },
-            { label: 'Uncuff', icon: 'uncuff', action: 'uncuff', off: seated ? 'In your car' : '', desc: 'Take the handcuffs off.' },
-            s.sitting ? { label: 'Get up', icon: 'handsup', action: 'getup', desc: 'Back on their feet.' }
-                      : { label: 'Sit down', icon: 'hand', action: 'sit', off: seated ? 'In your car' : '', desc: 'Sit them on the ground.' },
+        if (at === 'custody') return { title: tr('Custody'), items: [
+            seated ? { label: tr('Take out'), icon: 'out', action: 'unseat', desc: tr('Out of the back of your car.') }
+                   : { label: tr('Put in car'), icon: 'car', action: 'seat', desc: tr('In the back of your patrol car, to be booked.') },
+            { label: s.escorted ? tr('Let go') : tr('Escort'), icon: s.escorted ? 'wave' : 'escort', action: 'escort',
+              off: seated ? tr('In your car') : '', desc: s.escorted ? tr('Stop holding them.') : tr('Hold their arm and walk them with you.') },
+            { label: tr('Uncuff'), icon: 'uncuff', action: 'uncuff', off: seated ? tr('In your car') : '', desc: tr('Take the handcuffs off.') },
+            s.sitting ? { label: tr('Get up'), icon: 'handsup', action: 'getup', desc: tr('Back on their feet.') }
+                      : { label: tr('Sit down'), icon: 'hand', action: 'sit', off: seated ? tr('In your car') : '', desc: tr('Sit them on the ground.') },
         ] };
-        if (at === 'outcome') return { title: 'Issue Violation', items: [
-            { label: 'Warning', icon: 'warn', action: 'warn', desc: 'Let them off with a warning. They wait to be told they can go.' },
-            { label: 'Ticket', icon: 'ticket', action: 'cite', desc: 'Write a citation. They wait to be told they can go.' },
+        if (at === 'outcome') return { title: tr('Issue Violation'), items: [
+            { label: tr('Warning'), icon: 'warn', action: 'warn', desc: tr('Let them off with a warning. They wait to be told they can go.') },
+            { label: tr('Ticket'), icon: 'ticket', action: 'cite', desc: tr('Write a citation. They wait to be told they can go.') },
         ] };
-        if (at === 'cats') return { title: 'Questions', items: s.categories
+        if (at === 'cats') return { title: tr('Questions'), items: s.categories
             .map((c) => ({ c, qs: s.questions.filter((q) => q.cat === c.id) }))
             .filter((x) => x.qs.length && x.c.id !== 'tell' && (!s.medic || x.c.id === 'call')) // (a medic asks about the call) nothing to ask this person here (a driver-only topic, say)
             .map(({ c, qs }) => ({ label: c.label, icon: CAT_ICONS[c.id] || 'talk', to: `q:${c.id}:0`, desc: c.desc,
                                   badge: qs.filter(fresh).length || '', badgeNew: true })) };
         const [, cat, page] = at.split(':');
-        const c = s.categories.find((x) => x.id === cat) || { label: 'Questions' };
+        const c = s.categories.find((x) => x.id === cat) || { label: tr('Questions') };
         const qs = s.questions.filter((q) => q.cat === cat), from = Number(page) * PAGE;
         const items = qs.slice(from, from + PAGE).map((q) => ({
             label: q.label, icon: q.asked ? 'asked' : 'ask', action: 'ask', arg: q.id, small: true,
-            note: fresh(q) ? 'Follow-up' : q.asked ? 'Asked' : '', noteNew: fresh(q),
+            note: fresh(q) ? tr('Follow-up') : q.asked ? tr('Asked') : '', noteNew: fresh(q),
         }));
-        if (qs.length > from + PAGE) items.push({ label: 'More', icon: 'more', to: `q:${cat}:${Number(page) + 1}` });
+        if (qs.length > from + PAGE) items.push({ label: tr('More'), icon: 'more', to: `q:${cat}:${Number(page) + 1}` });
         return { title: c.label, items };
     }
 
     function level() {
         const at = rad.stack[rad.stack.length - 1];
         if (rad.kind === 'person') return personLevel(rad.s, at);
-        return at ? ((rad.s.levels || {})[at] || { title: '', items: [] }) : { title: rad.s.title || 'Vehicle', items: rad.s.items || [] };
+        return at ? ((rad.s.levels || {})[at] || { title: '', items: [] }) : { title: rad.s.title || tr('Vehicle'), items: rad.s.items || [] };
     }
 
     // ── soft sounds for the wheel, made here (no files): a faint tick as an option lights up, a gentle tap to choose,
@@ -1757,11 +1785,11 @@
                     </button>`;
         }).join('');
         $('rad-title').textContent = lv.title;
-        $('rad-close').textContent = rad.stack.length ? 'Back' : 'Close';
+        $('rad-close').textContent = rad.stack.length ? tr('Back') : tr('Close');
         const mouse = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v6"/><path d="M12 3a6 6 0 0 1 6 6h-6z" fill="currentColor"/></svg>';
         $('rad-keys').innerHTML = rad.hold
-            ? `<span>${mouse}Back</span><span>Release <span class="kbd">${esc(rad.key)}</span> to choose</span>`
-            : `<span>${mouse}Back</span><span><span class="kbd">Q</span>Toggle Tooltips</span><span><span class="kbd">Esc</span>Close</span>`;
+            ? `<span>${mouse}${esc(tr('Back'))}</span><span>${tr('Release %s to choose', `<span class="kbd">${esc(rad.key)}</span>`)}</span>`
+            : `<span>${mouse}${esc(tr('Back'))}</span><span><span class="kbd">Q</span>${esc(tr('Toggle Tooltips'))}</span><span><span class="kbd">Esc</span>${esc(tr('Close'))}</span>`;
         el.classList.toggle('tips', tips && !rad.hold);
         radArcs();
         const again = keep ? lv.items.findIndex((it) => it.label === keep.label && !it.off) : -1;
@@ -1876,7 +1904,7 @@
             const mine = !!d.on && c.dataset.svc === d.service;
             c.classList.toggle('on', mine);
             c.disabled = !!d.on && !mine;
-            c.querySelector('.go').textContent = mine ? 'End shift' : 'Go on duty';
+            c.querySelector('.go').textContent = mine ? tr('End shift') : tr('Go on duty');
         }
         $('duty-key').textContent = d.key || 'F11';
         el.setAttribute('aria-hidden', 'false');
@@ -1898,10 +1926,10 @@
     // the truth, the vitals and the hint are the server's (server/ems_body.lua) ──
     const ems = { open: false, part: null, view: null, tools: [], parts: {}, tab: 'assess', busy: false, say: null, hint: true }; // (hint: on until H turns it off)
     const EMS_LEFT = new Set(['head', 'abdomen', 'rarm', 'rhand', 'rleg', 'rfoot']); // (on the screen's left: they're on their back, head up)
-    const EMS_TABS = [['assess', 'Assess'], ['treat', 'Treat'], ['airway', 'Airway'], ['drugs', 'Drugs']];
+    const EMS_TABS = [['assess', N('Assess')], ['treat', N('Treat')], ['airway', N('Airway')], ['drugs', N('Drugs')]];
     const EMS_GOOD = new Set(['done', 'found', 'rosc']);
     const EMS_BAD = new Set(['wrong', 'empty', 'not_shockable', 'no_rosc', 'harm']);
-    const RHYTHM = { sinus: 'Sinus rhythm', tachy: 'Sinus tachycardia', brady: 'Sinus bradycardia', vf: 'VF', vt: 'VT', asystole: 'Asystole', pea: 'PEA' };
+    const RHYTHM = { sinus: N('Sinus rhythm'), tachy: N('Sinus tachycardia'), brady: N('Sinus bradycardia'), vf: 'VF', vt: 'VT', asystole: 'Asystole', pea: 'PEA' };
     const emsFound = (id) => ((ems.view && ems.view.found) || []).filter((f) => f.part === id);
     const emsHurt = (id) => emsFound(id).some((f) => !f.fixed);
     function emsLayout(parts, bag) {
@@ -1919,13 +1947,13 @@
                 marks.push(`<button class="ems-tag${side ? ' left' : ''}" type="button" data-p="${p.id}" style="left:${lx}px;top:${y}px">${p.label}</button>`);
             });
         }
-        if (bag) marks.push(`<button class="ems-tag bag" type="button" data-bag="1" style="left:${bag.x * W}px;top:${bag.y * H}px">Medical bag</button>`);
+        if (bag) marks.push(`<button class="ems-tag bag" type="button" data-bag="1" style="left:${bag.x * W}px;top:${bag.y * H}px">${esc(tr('Medical bag'))}</button>`);
         $('ems-lines').innerHTML = lines.join('');
         $('ems-marks').innerHTML = marks.join('');
     }
     const emsTab = () => ems.tools.filter((t) => (t.group || 'treat') === ems.tab);
     function emsKit() {
-        $('ems-tabs').innerHTML = EMS_TABS.map(([id, label]) => `<button class="ems-tab${id === ems.tab ? ' on' : ''}" type="button" role="tab" data-tab="${id}">${label}</button>`).join('');
+        $('ems-tabs').innerHTML = EMS_TABS.map(([id, label]) => `<button class="ems-tab${id === ems.tab ? ' on' : ''}" type="button" role="tab" data-tab="${id}">${esc(tr(label))}</button>`).join('');
         $('ems-tools').innerHTML = emsTab().map((t, i) => `<button class="ems-tool" type="button" data-t="${t.id}"><span class="k">${i < 8 ? i + 1 : ''}</span><span class="n"></span>${RAD_ICONS[t.icon] || RAD_ICONS.medic}<span>${t.label}</span></button>`).join('');
     }
     // ── the monitor: three sweeping traces drawn from the rhythm and the numbers the server sends each second, a beep each
@@ -2138,7 +2166,7 @@
         const m = v.monitor;
         $('ems-mon').classList.toggle('live', !!m);
         $('ems-hand').innerHTML = !m && v.hand_hr ? `<span>PULSE (HAND)</span><b>${v.hand_hr}</b>` : '';
-        $('ems-rhythm').textContent = m ? (RHYTHM[m.rhythm] || '') + (v.cpr != null ? ' · CPR' : '') : '';
+        $('ems-rhythm').textContent = m ? tr(RHYTHM[m.rhythm] || '') + (v.cpr != null ? ' · CPR' : '') : '';
         $('ems-alarm').textContent = m && m.alarms && m.alarms.length ? m.alarms.join(' · ') : '';
         if (m) {
             $('ems-hr').textContent = m.hr || '---';
@@ -2166,15 +2194,15 @@
         const say = $('ems-say');
         let text, kind = '';
         if (ems.say) { text = ems.say.text; kind = ems.say.kind; }
-        else if (v.dead) { text = 'No signs of life.'; kind = 'alert'; }
-        else if (v.arrest) { text = v.cpr != null ? `CPR: rhythm check in ${v.cpr} s.` : 'No pulse!'; kind = 'alert'; }
+        else if (v.dead) { text = tr('No signs of life.'); kind = 'alert'; }
+        else if (v.arrest) { text = v.cpr != null ? tr('CPR: rhythm check in %s s.', v.cpr) : tr('No pulse!'); kind = 'alert'; }
         else if (ems.part && emsHurt(ems.part)) text = emsFound(ems.part).filter((f) => !f.fixed).map((f) => f.text).join(' ');
-        else if (v.stable) { text = ems.inside ? 'Stable. Keep watching them on the way.' : 'Stable. Get the stretcher from the ambulance.'; kind = 'ok'; }
-        else text = ems.part ? 'Pick a tool.' : 'Pick a body part, then a tool to assess it.';
+        else if (v.stable) { text = ems.inside ? tr('Stable. Keep watching them on the way.') : tr('Stable. Get the stretcher from the ambulance.'); kind = 'ok'; }
+        else text = ems.part ? tr('Pick a tool.') : tr('Pick a body part, then a tool to assess it.');
         say.textContent = text;
         say.className = `say ${kind}`;
         const hint = $('ems-hint');
-        hint.textContent = ems.inside && v.stable ? 'Stable. Keep an eye on the monitor until the hospital.' : (v.hint || '');
+        hint.textContent = ems.inside && v.stable ? tr('Stable. Keep an eye on the monitor until the hospital.') : (v.hint || '');
         hint.classList.toggle('on', ems.hint && !!v.hint);
         $('ems-hint-btn').classList.toggle('on', ems.hint);
         // the hint lights its tool, the pouch it's in, and the part to use it on
@@ -2189,23 +2217,23 @@
         }
         if (part && part !== ems.part) document.querySelectorAll(`#ems-marks .ems-tag[data-p="${part}"]`).forEach((el) => el.classList.add('hinted'));
         const found = v.found || [];
-        $('ems-found').innerHTML = found.length ? found.map((f) => `<div class="row${f.fixed ? ' fixed' : ''}"><b>${ems.parts[f.part] || f.part}${f.fixed ? ' · treated' : ''}</b><span>${f.text}</span></div>`).join('')
-            : '<div class="none">Nothing found yet.</div>';
-        const kit = [], AIR = { opa: 'Oral airway', npa: 'Nasal airway', igel: 'i-gel', tube: 'ET tube' };
+        $('ems-found').innerHTML = found.length ? found.map((f) => `<div class="row${f.fixed ? ' fixed' : ''}"><b>${ems.parts[f.part] || f.part}${f.fixed ? ` · ${esc(tr('treated'))}` : ''}</b><span>${f.text}</span></div>`).join('')
+            : `<div class="none">${esc(tr('Nothing found yet.'))}</div>`;
+        const kit = [], AIR = { opa: tr('Oral airway'), npa: tr('Nasal airway'), igel: 'i-gel', tube: tr('ET tube') };
         if (v.airway) kit.push(AIR[v.airway] || v.airway);
-        if (v.o2) kit.push('Oxygen on');
-        if (v.bvm) kit.push('Bagging');
+        if (v.o2) kit.push(tr('Oxygen on'));
+        if (v.bvm) kit.push(tr('Bagging'));
         const label = (id) => (ems.tools.find((t) => t.id === id) || { label: id }).label;
-        const ago = (s) => (s < 60 ? `${s} s ago` : `${Math.floor(s / 60)} min ago`);
+        const ago = (s) => (s < 60 ? tr('%s s ago', s) : tr('%s min ago', Math.floor(s / 60)));
         const given = (v.given || []).filter((g) => g.id !== 'oxygen');
         $('ems-given').innerHTML = (kit.length ? `<div class="kit">${kit.map((k) => `<span>${k}</span>`).join('')}</div>` : '')
             + (given.length ? given.map((g) => `<div class="dose"><span>${label(g.id)}${g.n > 1 ? ` x${g.n}` : ''}</span><i>${ago(g.ago)}</i></div>`).join('')
-                : kit.length ? '' : '<div class="none">Nothing yet.</div>');
+                : kit.length ? '' : `<div class="none">${esc(tr('Nothing yet.'))}</div>`);
         emsMonitor(v);
         document.querySelectorAll('.ems-tool').forEach((b) => {
             const left = (v.stock || {})[b.dataset.t];
             b.disabled = ems.busy || left === 0;
-            b.querySelector('.n').textContent = left > 0 ? `x${left}` : left === 0 ? 'Empty' : '';
+            b.querySelector('.n').textContent = left > 0 ? `x${left}` : left === 0 ? tr('Empty') : '';
             b.classList.toggle('on', (b.dataset.t === 'bvm' && !!v.bvm) || (b.dataset.t === 'oxygen' && !!v.o2));
         });
         $('ems-pronounce').classList.toggle('on', !!(v.dead || v.arrest));
@@ -2213,7 +2241,7 @@
     function emsUse(id) {
         const t = ems.tools.find((x) => x.id === id);
         if (ems.busy || !t) return;
-        if (t.part && !ems.part) { ems.say = { text: 'Pick a body part first.', kind: '' }; return emsDraw(); }
+        if (t.part && !ems.part) { ems.say = { text: tr('Pick a body part first.'), kind: '' }; return emsDraw(); }
         ems.busy = true; // (until the server answers: then for as long as the tool takes)
         ems.say = null;
         emsDraw();
@@ -2592,7 +2620,7 @@
             $('co-confirm').classList.toggle('open', !!d.confirm);
             $('co-confirm').setAttribute('aria-hidden', d.confirm ? 'false' : 'true');
             if (d.confirm) {
-                $('co-c-confirm').textContent = `${d.name || 'The call'}: the other units on it carry on. If you're the last, it's cancelled.`;
+                $('co-c-confirm').textContent = tr("%s: the other units on it carry on. If you're the last, it's cancelled.", d.name || tr('The call'));
                 $('co-stay').focus();
             }
         }

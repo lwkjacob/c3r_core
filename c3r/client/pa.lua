@@ -4,8 +4,8 @@
     stop is run from cover. One order at a time on a felony stop (said in one breath, only the first counts).
 ]]
 
-local SEAT_NAMES = { [-1] = 'Driver', [0] = 'Passenger', [1] = 'Rear passenger', [2] = 'Rear passenger' }
-function FelonyWho(o) return SEAT_NAMES[o.seat] or 'Passenger' end
+local SEAT_NAMES = { [-1] = L('Driver'), [0] = L('Passenger'), [1] = L('Rear passenger'), [2] = L('Rear passenger') }
+function FelonyWho(o) return SEAT_NAMES[o.seat] or L('Passenger') end
 
 local function act(action, o) TriggerServerEvent('c3r:stop:act', action, nil, o.net, true) end
 
@@ -27,11 +27,11 @@ local function in_car(s, o) return DoesEntityExist(s.veh) and IsPedInVehicle(o.p
 function FelonySteps(s)
     local steps = {}
     for _, o in ipairs(people(s, function(o) return o.felony == 'out' or o.felony == 'back' end)) do
-        steps[#steps + 1] = o.felony == 'out' and { action = 'fel_back', o = o, label = FelonyWho(o) .. ': walk back' }
-            or { action = 'fel_kneel', o = o, label = FelonyWho(o) .. ': on your knees' }
+        steps[#steps + 1] = o.felony == 'out' and { action = 'fel_back', o = o, label = L('%s: walk back'):format(FelonyWho(o)) }
+            or { action = 'fel_kneel', o = o, label = L('%s: on your knees'):format(FelonyWho(o)) }
     end
     local next_in = people(s, function(o) return in_car(s, o) end)[1]
-    if next_in then steps[#steps + 1] = { action = 'fel_out', o = next_in, label = FelonyWho(next_in) .. ': step out' } end
+    if next_in then steps[#steps + 1] = { action = 'fel_out', o = next_in, label = L('%s: step out'):format(FelonyWho(next_in)) } end
     return steps
 end
 
@@ -176,20 +176,20 @@ local function pa_orders(ped)
     local list = {}
     local function add(arg, label, icon) list[#list + 1] = { action = 'pa', arg = arg, label = label, icon = icon } end
     if o and IsPedInAnyVehicle(ped, false) then
-        add('out', 'Step out of the vehicle', 'out')
-        add('handsup', 'Hands up', 'handsup')
+        add('out', L('Step out of the vehicle'), 'out')
+        add('handsup', L('Hands up'), 'handsup')
         return list
     end
-    add('handsup', 'Hands up', 'handsup')
+    add('handsup', L('Hands up'), 'handsup')
     if o and s.felony then -- one step at a time: only the next one (FelonySteps)
-        if o.felony == 'out' then add('back', 'Walk back toward me', 'walk')
-        elseif o.felony == 'back' then add('kneel', 'On your knees', 'handsup') end
+        if o.felony == 'out' then add('back', L('Walk back toward me'), 'walk')
+        elseif o.felony == 'back' then add('kneel', L('On your knees'), 'handsup') end
         return list
     end
-    add('kneel', 'On your knees', 'handsup')
-    add('turn', 'Turn around', 'walk')
-    if o and not s.foot then add('in', 'Back in the vehicle', 'in') end
-    if o then add('stay', 'Stay right there', 'hand') end
+    add('kneel', L('On your knees'), 'handsup')
+    add('turn', L('Turn around'), 'walk')
+    if o and not s.foot then add('in', L('Back in the vehicle'), 'in') end
+    if o then add('stay', L('Stay right there'), 'hand') end
     return list
 end
 
@@ -222,14 +222,14 @@ CreateThread(function()
         if pa_ped then
             local h = GetPedBoneCoords(pa_ped, 31086, 0.0, 0.0, 0.0) -- SKEL_Head
             local on, x, y = GetScreenCoordFromWorldCoord(h.x, h.y, h.z + 0.5)
-            if on then
+            if on and not AltHeld() then
                 SetTextFont(4)
                 SetTextScale(0.0, 0.4)
                 SetTextCentre(true)
                 SetTextOutline()
                 SetTextColour(255, 255, 255, 230)
                 BeginTextCommandDisplayText('STRING')
-                AddTextComponentSubstringPlayerName(('Press ~b~%s~s~ to open the PA System'):format(KeyName('+c3r_interact', 'E')))
+                AddTextComponentSubstringPlayerName(L('Press ~b~%s~s~ to open the PA System'):format(KeyName('+c3r_interact', 'E')))
                 EndTextCommandDisplayText(x, y)
             end
             Wait(0)

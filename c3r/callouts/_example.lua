@@ -73,18 +73,20 @@
       c:name(person)           their real name; c:plate(vehicle) its plate; c:street() the call's street
       c:owner(vehicle)         who the car's registered to: { first, last, address }
       c:moved(vehicle)         how far it is from its point (0: no longer in the world)
+      c:in_car(person, vehicle)  are they sat in it (false if either isn't in the world)
       c:apart(a, b)            out of each other's earshot (10 m, or either cuffed / in a car)
       c:task(person, 'aim', other) / c:task(person, 'shoot', point?)   their weapon on someone / fighting every player
           near, from a point if given; nobody can talk to them until 'surrender' (see dangerous() in armed.lua)
       c:health(person)   200 is unhurt, 100 or less is dead
       c:task(person, 'go' | 'flee' | 'surrender' | 'wander' | 'scene', point?)   ('go': they walk to the point)
-      c:clear(clue, keep?)   dealt with; c:held()   is traffic held here?
+      c:clear(clue, keep?)   dealt with; c:held()   is traffic held here?; c:scene(m?, point?)   lwk_scene props near; c:lane(a, b, back?)   the call's cars' lane, drawn on the road
       c:task(person, 'brawl', other)   fists on another person; c:fare(person)   a taxi can take them
       c:bang('WEAPON_PISTOL', 'point', shots?)   a real shot straight up from there; 'WEAPON_FIREWORK' for fireworks
       c:die(person)   someone down dies now; c:remove(person, car?)   got away, gone from the world
       c:file(person)   their record on the call's MDT incident now; c:warrant(person, text | nil)   a warrant on them, or cleared
-      c:patient(person)   someone unhurt who'll go with paramedics; c:collapse(person)   they drop, a casualty
-      c:task(person, 'drive', { car = 'key', to = 'point' })   into that car and off there; 'parked' fires when they're out
+      c:patient(person)   someone unhurt who'll go with paramedics; c:collapse(person, vitals?, conditions?)   they drop, a casualty
+      c:task(person, 'drive', { car = 'key', to = 'point' })   into that car and off there; 'parked' fires when they're out (stay = true: at the wheel)
+      c:task(person, 'carry', { from = 'point', to = 'car key', prop = 'model' })   back and forth, loading things from the point into the car
       later = true (on a person or car)   on file from the start, but not in the world until c:bring(key): someone
                                who turns up later (made when a unit's near their point, as anyone)
       c:crowd(key, { at, radius?, count?, entries?, stay? })   walkers in an area who come and go (ordinary passers-by);
@@ -98,13 +100,6 @@
       c:note(text)             a line on their MDT incident
       c:set(k, v) / c:get(k)   the call's own memory
       c:finish(summary)        it's dealt with: completed, the summary on the MDT
-
-    ── Special taskings ───────────────────────────────────────────────────────────────────────────────────────────
-      tasking = 'protection' (or any kind) on the callout makes it a special tasking: dispatch never puts it out; an
-      officer asks for one on the radio ("requesting a special tasking", or by kind) or /requesttasking [kind], and
-      it's theirs at once. joinable = true also asks other units ("Units needed"); without it nobody else can join.
-      max_minutes = its own time limit (40 for a tasking unless it says). Leaving early puts "Stood down early" on the
-      MDT. callouts/taskings/ holds them: protect.lua, business.lua and rally.lua are the examples.
 
     ── Rules that keep a callout good ─────────────────────────────────────────────────────────────────────────────
       · Same reports for every story, and the same objectives at the start: story-specific ones are hidden until

@@ -434,12 +434,12 @@ local function start_foot(src, p)
     -- already someone's: another unit talking to them on foot, or one of the people on their stop: join it
     local theirs = (ByVehicle[key] and Stops[ByVehicle[key]]) or stop_of(p.net)
     if theirs then return join(src, theirs, p.net) end
-    if ByVehicle[key] then return refuse(src, 'Another unit is already talking to them.') end -- (being made up still)
+    if ByVehicle[key] then return refuse(src, L('Another unit is already talking to them.')) end -- (being made up still)
     local co = Callouts.person(p.net)
     if co then -- someone in a callout: who they are and what they know is the call's (and carries on between officers)
         if co.fighting then
             Callouts.hail(co, src) -- (told to drop it: the call decides)
-            if co.fighting and not order then refuse(src, co.task and co.task.name == 'shoot' and "They're shooting at you." or "They're not listening.") end
+            if co.fighting and not order then refuse(src, co.task and co.task.name == 'shoot' and L("They're shooting at you.") or L("They're not listening.")) end
             return
         end
         local o = co.o
@@ -462,7 +462,7 @@ local function start_foot(src, p)
     if not g then ok, g = pcall(Generator.passenger, p.male == true, GetEntityModel(ped)) end -- waits on SQL
     if not ok or Stops[src] or not IsOnDuty(src) or not GetPlayerName(src) then
         ByVehicle[key] = nil
-        if not ok then refuse(src, 'Unable to talk to them (database error).') end
+        if not ok then refuse(src, L('Unable to talk to them (database error).')) end
         return
     end
     local o = { net = p.net, role = 'pedestrian', person = g.person, truth = g.truth, items = g.items, answers = {}, facts = {},
@@ -508,7 +508,7 @@ RegisterNetEvent('c3r:stop:start', function(veh_net, people, info, opts)
         if theirs and theirs.veh_net == veh_net and dist(src, veh) < 20.0 then -- (there with them: not from a car up the road)
             return join(src, theirs, math.type(opts.contact) == 'integer' and opts.contact or nil)
         end
-        return refuse(src, 'Another unit already has that vehicle stopped.')
+        return refuse(src, L('Another unit already has that vehicle stopped.'))
     end
     if dist(src, veh) > Config.Target.lose_distance + 10.0 then return no('too far away') end
 
@@ -563,7 +563,7 @@ RegisterNetEvent('c3r:stop:start', function(veh_net, people, info, opts)
         ByVehicle[veh_net] = nil
         if not ok then
             print('[c3r] could not make up the people in the car: ' .. tostring(gen))
-            refuse(src, 'Unable to start the stop (database error).')
+            refuse(src, L('Unable to start the stop (database error).'))
         end
         return
     end
@@ -701,7 +701,7 @@ function ACT.breath(s, o)
     local bac = tonumber(o.truth.bac) or math.random(0, 2) / 100
     local over = bac >= Config.Tests.bac_limit
     if over then o.facts.impaired = 'yes' end
-    result(s, 'Breathalyzer', ('%.3f BAC%s'):format(bac, over and ' · over the limit' or ''), over)
+    result(s, L('Breathalyzer'), ('%.3f BAC%s'):format(bac, over and L(' · over the limit') or ''), over)
     note(s, ('Breathalyzer, %s: %.3f BAC%s'):format(label(o), bac, over and ' (over the limit)' or ''))
 end
 
@@ -718,7 +718,7 @@ function ACT.drugs(s, o)
         found = found or o.swab or 'THC' -- (swab: a callout says what's really in them)
     end
     if found then o.facts.impaired = 'yes' end
-    result(s, 'Drug swab', found and ('Positive · ' .. found) or 'Negative', found ~= nil)
+    result(s, L('Drug swab'), found and L('Positive · %s'):format(found) or L('Negative'), found ~= nil)
     note(s, ('Drug swab, %s: %s'):format(label(o), found and ('positive for ' .. found) or 'negative'))
 end
 
@@ -824,8 +824,8 @@ local function found(s, what, list, delay)
             plain[#plain + 1] = f.name:lower()
         end
     end
-    local text = #bad > 0 and ('Found: %s.'):format(table.concat(bad, ', ')) or 'Nothing illegal.'
-    if #plain > 0 then text = text .. (' Also %s.'):format(table.concat(plain, ', ')) end
+    local text = #bad > 0 and L('Found: %s.'):format(table.concat(bad, ', ')) or L('Nothing illegal.')
+    if #plain > 0 then text = text .. L(' Also %s.'):format(table.concat(plain, ', ')) end
     TriggerClientEvent('c3r:stop:result', s.src, { title = what, text = text, bad = #bad > 0, delay = delay })
     note(s, ('%s: %s'):format(what, #bad > 0 and (table.concat(bad, ', ') .. ' (seized)') or 'nothing illegal'))
 end
@@ -841,19 +841,19 @@ function ACT.frisk(s, o)
         for _, x in ipairs(o.items or {}) do theirs = theirs or x == item end
         list[#list + 1] = { name = item, owner = theirs and o or nil }
     end
-    found(s, ('Pat-down, %s'):format(label(o)), list, 7000)
+    found(s, L('Pat-down, %s'):format(label(o)), list, 7000)
 end
 
 function ACT.search_car(s, o)
     TriggerClientEvent('c3r:stop:task', s.src, 'search_car', o and o.net) -- (every time: whoever searches is seen to)
-    if s.search_said then return found(s, 'Vehicle search', s.car_items, 8000) end -- (searched again: the same finds)
+    if s.search_said then return found(s, L('Vehicle search'), s.car_items, 8000) end -- (searched again: the same finds)
     s.search_said = true
     say(s, "I'm going to search the vehicle.", 'officer')
     if o then say(s, Dialogue.answer('search_car', o), o) end
     local consent = s.driver and s.driver.facts.consent
     note(s, ('Vehicle searched (%s)'):format(s.k9 and 'K9 alert, probable cause' or consent == 'yes' and 'with consent'
         or consent == 'no' and 'consent refused' or 'consent not asked'))
-    found(s, 'Vehicle search', s.car_items, 8000)
+    found(s, L('Vehicle search'), s.car_items, 8000)
 end
 
 -- Eyes (HGN: 6 clues, 4 = impaired), walk-and-turn (8, 2 = impaired), one-leg stand (4, 2 = impaired).
@@ -872,8 +872,8 @@ function ACT.sobriety(s, o)
     say(s, Dialogue.answer('sobriety', o), o)
     local hgn, wat, ols, impaired = Sobriety(o.truth)
     move(s, o, 'sobriety', { impaired = impaired })
-    local text = ('Eyes %d/6 · Walk-and-turn %d/8 · One-leg stand %d/4'):format(hgn, wat, ols)
-    TriggerClientEvent('c3r:stop:result', s.src, { title = 'Field sobriety', bad = impaired, delay = 12000,
+    local text = L('Eyes %d/6 · Walk-and-turn %d/8 · One-leg stand %d/4'):format(hgn, wat, ols)
+    TriggerClientEvent('c3r:stop:result', s.src, { title = L('Field sobriety'), bad = impaired, delay = 12000,
         text = text .. (impaired and ' · Signs of impairment' or ' · Passed') })
     note(s, ('Field sobriety, %s: %s (%s)'):format(label(o), text, impaired and 'impaired' or 'passed'))
 end
@@ -933,7 +933,7 @@ ACT.getup = custody('Alright, on your feet.', 'getup', 'getup')
 
 function ACT.felony(s)
     if s.felony or s.foot or s.empty or s.pursuit then return end -- (said twice: nothing re-rolls)
-    if s.main then return TriggerClientEvent('c3r:stop:refused', s.src, 'The officer who made the stop calls a felony stop.') end
+    if s.main then return TriggerClientEvent('c3r:stop:refused', s.src, L('The officer who made the stop calls a felony stop.')) end
     s.felony = true
     say(s, 'Police! Driver, turn off the engine and drop the keys out the window! Nobody move!', 'officer')
     note(s, 'Felony stop initiated')
@@ -1044,7 +1044,7 @@ RegisterNetEvent('c3r:stop:act', function(action, arg, target, pa, by)
     end
     if ent == 0 or d > range then
         if radio_tow then TriggerClientEvent('c3r:stop:towRefused', src) end
-        if far and ent ~= 0 then refuse(src, 'You need to be beside them for that.') end
+        if far and ent ~= 0 then refuse(src, L('You need to be beside them for that.')) end
         return
     end
     -- someone out of the car is moved by the acting officer's game (handed over first); in the car, they go with the car
@@ -1165,6 +1165,7 @@ local BackupNoteAt, BackupNets = {}, {} -- (the officer's backup units: see c3r:
 -- an officer's backup). Anything else a script spawned (a player's own car, a shop's NPC, another resource's prop) stays.
 -- Only the server's own records count: a client can tag a state bag on whatever its game owns.
 local AMBIENT = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true } -- (population types: random / ambient)
+function TrafficInStop(net) return ByVehicle[net] ~= nil end -- (server/callouts.lua: traffic it clears for a call's car)
 local function removable(ent, net)
     if AMBIENT[GetEntityPopulationType(ent)] then return true end
     if Staged[net] or ByVehicle[net] or ByVehicle['ped:' .. net] or stop_of(net) or Callouts.owns(net) then return true end
@@ -1180,7 +1181,7 @@ RegisterNetEvent('c3r:force', function(net)
     if GetEntityType(ent) == 1 and IsPedAPlayer(ent) then return end
     if IsPartnerEnt(ent) then return end -- (an officer's AI partner, or the car they're in: server/partner.lua)
     if not removable(ent, net) then
-        return TriggerClientEvent('c3r:stop:refused', src, "That isn't traffic or part of a call: it can't be removed.")
+        return TriggerClientEvent('c3r:stop:refused', src, L("That isn't traffic or part of a call: it can't be removed."))
     end
     if GetEntityType(ent) == 2 then
         for seat = -1, 6 do
@@ -1359,6 +1360,26 @@ exports('getStopFinds', function(src, net)
         end
     end
     return out
+end)
+
+-- Something thrown out of the car during a chase (lwk_evidence): one of someone's story items from the car whose name
+-- has one of `words` in it (any case), taken out of the car so a search won't find it there again.
+-- -> { name, net (whose it was), person (their public record, or nil if not on file yet) } | nil
+exports('tossFind', function(src, words)
+    local s = Stops[tonumber(src)]
+    if not s or not s.pursuit or type(words) ~= 'table' then return nil end
+    local hits = {}
+    for i, f in ipairs(s.car_items) do
+        local name = type(f.name) == 'string' and f.name:lower()
+        if f.owner and name then
+            for _, w in ipairs(words) do
+                if type(w) == 'string' and w ~= '' and name:find(w:lower(), 1, true) then hits[#hits + 1] = i break end
+            end
+        end
+    end
+    if not hits[1] then return nil end
+    local f = table.remove(s.car_items, hits[math.random(#hits)])
+    return { name = f.name, net = f.owner.net, person = f.owner.person }
 end)
 
 -- A police dog alerted on the stop (lwk_k9): on the report, and the search that follows is on probable cause.

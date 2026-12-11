@@ -11,9 +11,9 @@
 ]]
 
 Intents = {}
--- status = last status code said (10-8 / 10-6 / 10-97), calls_held = callout offers paused by voice
+-- status = last status code said (10-8 / 10-6 / 10-97)
 -- stop / pursuit = c3r traffic stop or pursuit in progress (relayed by the server)
-State = { offer_until = 0, plate_cooldown_until = 0, status = nil, calls_held = false, stop = false, pursuit = false }
+State = { offer_until = 0, plate_cooldown_until = 0, status = nil, stop = false, pursuit = false }
 
 -- ─── c3r calls ─────────────────────────────────────────────────────────────
 
@@ -230,44 +230,19 @@ AddIntent({
     run = function() TriggerServerEvent('lwk_control:requestCallout') end,
 })
 
--- Special taskings (c3r's planned jobs: a protection detail, event security, a business check): asked for, never offered.
--- Any one, or a kind by name. c3r hands it over and dispatch says what and where (its own line).
-for _, t in ipairs({
-    { id = 'request_tasking', say = { 'special tasking', 'a special tasking', 'special assignment', 'a special assignment', 'tasking' } },
-    { id = 'request_tasking_protection', kind = 'protection', say = { 'protection detail', 'a protection detail', 'protective detail' } },
-    { id = 'request_tasking_event', kind = 'event', say = { 'event security', 'event detail', 'an event detail', 'security detail' } },
-    { id = 'request_tasking_business', kind = 'business', say = { 'business check', 'business checks', 'a business check', 'business inspection' } },
-}) do
-    AddIntent({
-        id = t.id, verb = 'request', say = t.say,
-        run = function() TriggerServerEvent('lwk_control:requestTasking', t.kind) end,
-    })
-end
-
 AddIntent({
     id = 'hold_callouts',
     say = { 'hold my call outs', 'hold call outs', 'pause my call outs', 'pause call outs', 'no more call outs', 'stop call outs' },
-    run = function()
-        State.calls_held = true
-        TriggerServerEvent('lwk_control:setOffers', false)
-    end,
+    run = function() TriggerServerEvent('lwk_control:setOffers', false) end,
 })
 
 AddIntent({
     id = 'resume_callouts',
     say = { 'resume call outs', 'resume my call outs', 'available for call outs', 'send me call outs' },
-    run = function()
-        State.calls_held = false
-        TriggerServerEvent('lwk_control:setOffers', true)
-    end,
+    run = function() TriggerServerEvent('lwk_control:setOffers', true) end,
 })
 
--- The same, typed: dispatch answers as it does on the radio.
-RegisterCommand('togglecalls', function()
-    if not LocalPlayer.state.c3rDuty then return end
-    State.calls_held = not State.calls_held
-    TriggerServerEvent('lwk_control:setOffers', not State.calls_held)
-end, false)
+-- (Typed, it's c3r's own /togglecalls: dispatch answers that on the radio too.)
 
 -- ─── checks ───────────────────────────────────────────────────────────────────
 
@@ -398,7 +373,7 @@ AddIntent({
         elseif Pd('isOnCallout') then key, text = 'status_detail_call', 'attached to an active call'
         elseif State.status == '10-97' then key, text = 'status_detail_onscene', 'showing on scene'
         elseif State.status == '10-6' then key, text = 'status_detail_busy', 'showing 10-6, busy'
-        elseif State.calls_held then key, text = 'status_detail_held', 'calls on hold'
+        elseif LocalPlayer.state.c3rCallsHeld then key, text = 'status_detail_held', 'calls on hold'
         else key, text = 'status_detail_available', 'available for calls' end
         Reply(nil, 'In service, ' .. text .. '.')
         Speak({ 'status_in', key }, nil, true)

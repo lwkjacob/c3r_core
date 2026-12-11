@@ -183,9 +183,9 @@ end
 local BLIP_COLOUR = { police = 38, cover = 38, pursuit = 38, air = 38, ambulance = 1, fire = 1, coroner = 0, mechanic = 47,
                       roadservice = 47, animalrescue = 2, taxi = 5, dot = 47 }
 
-local LABEL = { police = 'Prisoner transport', ambulance = 'Ambulance', fire = 'Fire department', coroner = 'Coroner',
-                mechanic = 'Mechanic', roadservice = 'Road service', animalrescue = 'Animal control', taxi = 'Taxi',
-                cover = 'Cover unit', pursuit = 'Pursuit unit', air = 'Air unit', dot = 'DOT crew' }
+local LABEL = { police = L('Prisoner transport'), ambulance = L('Ambulance'), fire = L('Fire department'), coroner = L('Coroner'),
+                mechanic = L('Mechanic'), roadservice = L('Road service'), animalrescue = L('Animal control'), taxi = L('Taxi'),
+                cover = L('Cover unit'), pursuit = L('Pursuit unit'), air = L('Air unit'), dot = L('DOT crew') }
 
 -- How a unit looks, from its config (all optional): livery, paint, extras on the vehicle; outfit and props on the
 -- crew. (SET_VEHICLE_EXTRA's last argument is "disable": true turns the extra off.)
@@ -445,9 +445,9 @@ function JOB.police(u)
         for _, ped in ipairs(u.carried) do if NetworkGetEntityIsNetworked(ped) then nets[#nets + 1] = PedToNet(ped) end end
         TriggerServerEvent('c3r:callout:custody', nets, 'transport') -- (a callout's prisoner: taken in)
         note('transported', 'police', taken)
-        Prompt('backup', 'ok', 'Prisoner transport', ('%d in custody, on the way to be booked.'):format(taken), 6000)
+        Prompt('backup', 'ok', L('Prisoner transport'), L('%d in custody, on the way to be booked.'):format(taken), 6000)
     else
-        say('Prisoner transport: nobody in custody at the scene.')
+        say(L('Prisoner transport: nobody in custody at the scene.'))
     end
     report()
 end
@@ -468,7 +468,7 @@ function JOB.ambulance(u, at)
         return not IsPedAPlayer(p) and ours(p) and (IsEntityDead(p) or GetEntityHealth(p) < GetEntityMaxHealth(p) or casualty(p))
     end)
     table.sort(list, function(a, b) return not IsEntityDead(a) and IsEntityDead(b) end)
-    if #list == 0 then return say('Ambulance: nobody here needs treatment.') end
+    if #list == 0 then return say(L('Ambulance: nobody here needs treatment.')) end
     local treated, taken, pronounced, revived = 0, 0, 0, 0
     u.carried = u.carried or {}
     for _, p in ipairs(list) do
@@ -526,11 +526,11 @@ function JOB.ambulance(u, at)
     end
     report()
     local lines = {}
-    if revived > 0 then lines[#lines + 1] = ('%d brought back.'):format(revived) end
-    if taken > 0 then lines[#lines + 1] = ('%d taken to hospital.'):format(taken) end
-    if treated > 0 then lines[#lines + 1] = ('%d treated at the scene.'):format(treated) end
-    if pronounced > 0 then lines[#lines + 1] = ('%d pronounced dead: the coroner can take them.'):format(pronounced) end
-    if lines[1] then Prompt('backup', pronounced > 0 and 'info' or 'ok', 'Paramedics', table.concat(lines, ' '), 8000) end
+    if revived > 0 then lines[#lines + 1] = L('%d brought back.'):format(revived) end
+    if taken > 0 then lines[#lines + 1] = L('%d taken to hospital.'):format(taken) end
+    if treated > 0 then lines[#lines + 1] = L('%d treated at the scene.'):format(treated) end
+    if pronounced > 0 then lines[#lines + 1] = L('%d pronounced dead: the coroner can take them.'):format(pronounced) end
+    if lines[1] then Prompt('backup', pronounced > 0 and 'info' or 'ok', L('Paramedics'), table.concat(lines, ' '), 8000) end
     for _, n in ipairs({ { 'revived', revived }, { 'hospital', taken }, { 'treated', treated }, { 'pronounced', pronounced } }) do
         if n[2] > 0 then note(n[1], 'ambulance', n[2]) Wait(300) end -- (the server takes a few notes a second)
     end
@@ -627,7 +627,7 @@ function JOB.mechanic(u)
         SetVehicleFixed(v)
         SetVehicleDoorShut(v, 4, false)
         note('repaired', u.kind)
-        Prompt('backup', 'ok', 'Vehicle repaired', 'The mechanic fixed your car.', 5000)
+        Prompt('backup', 'ok', L('Vehicle repaired'), L('The mechanic fixed your car.'), 5000)
     end
 end
 JOB.roadservice = JOB.mechanic
@@ -661,7 +661,7 @@ function JOB.taxi(u, at)
     local seat, max, s = 0, GetVehicleMaxNumberOfPassengers(u.veh), Stop
     u.carried = {}
     local list = stranded(at)
-    if #list == 0 then return say('Taxi: nobody waiting for a ride.') end
+    if #list == 0 then return say(L('Taxi: nobody waiting for a ride.')) end
     for _, o in ipairs(list) do
         while seat < max and not IsVehicleSeatFree(u.veh, seat) do seat = seat + 1 end
         if seat >= max then break end
@@ -748,7 +748,7 @@ end
 -- The server turned down a radio tow the officer was told is coming (the stop ended, or the car is out of range).
 RegisterNetEvent('c3r:stop:towRefused', function()
     tow_asked = -60000
-    say('Unable to send a tow truck right now.')
+    say(L('Unable to send a tow truck right now.'))
 end)
 
 -- The AI crew: from out of sight to `at`, its job there, then away.
@@ -761,7 +761,7 @@ local function send_unit(kind, def, at, started_on)
         if not spawn(u, def, node, h) then return end
         local park, found = park_point(at)
         local arrived = respond(u, park, found, def.lights, at, kind == 'fire' and (B.fire_gap or 25.0) or nil)
-        if not arrived and not u.cancelled and u.state ~= 'leaving' then say(LABEL[kind] .. ' unable to reach you.') end
+        if not arrived and not u.cancelled and u.state ~= 'leaving' then say(L('%s unable to reach you.'):format(LABEL[kind])) end
         if arrived and JOB[kind] then
             u.state = 'working'
             local done = false
@@ -814,20 +814,20 @@ RegisterNetEvent('c3r:ems:request:ai', function(why)
     asked = nil
     if not a or not on_duty() then return end
     local police = a.kind == 'cover'
-    if police then return say('No officer available to respond.') end -- (no AI patrol cars)
+    if police then return say(L('No officer available to respond.')) end -- (no AI patrol cars)
     if why ~= 'none' then
-        say(police and 'No officer available. A patrol unit is on its way.' or 'No paramedic available. An ambulance crew is on its way.')
+        say(police and L('No officer available. A patrol unit is on its way.') or L('No paramedic available. An ambulance crew is on its way.'))
     end
     local def = B.units[a.kind]
-    if not (def and send_unit(a.kind, def, a.at, a.started_on)) then say((police and 'Patrol unit' or 'Ambulance') .. ' unable to reach you.') end
+    if not (def and send_unit(a.kind, def, a.at, a.started_on)) then say(L('%s unable to reach you.'):format(police and L('Patrol unit') or L('Ambulance'))) end
 end)
 RegisterNetEvent('c3r:ems:request:accepted', function(name)
-    say(('%s %s is responding to your location.'):format(asked and asked.kind == 'cover' and 'Officer' or 'Paramedic', name))
+    say(L('%s %s is responding to your location.'):format(asked and asked.kind == 'cover' and L('Officer') or L('Paramedic'), name))
 end)
 RegisterNetEvent('c3r:ems:request:arrived', function(name)
     local police = asked and asked.kind == 'cover'
     asked = nil
-    Prompt('backup', 'ok', police and 'Police' or 'Ambulance', ('%s is on scene.'):format(name), 5000)
+    Prompt('backup', 'ok', police and L('Police') or L('Ambulance'), L('%s is on scene.'):format(name), 5000)
 end)
 
 local function cancel(kind)
@@ -1121,9 +1121,9 @@ function CallBackup(what)
     elseif what == 'cancel_pursuit' then yes, why = cancel_pursuit()
     elseif what == 'air' or CODE[what] then yes, why = request_pursuit(what)
     else yes, why = request(what) end
-    local name = LABEL[off or what] or (CODE[what] or what == 'air') and 'Backup' or 'Tow truck'
-    Prompt('backup', yes and 'ok' or 'alert', name, yes and (off and 'Cancelled.' or 'En route.')
-        or ('Unable: ' .. tostring(why):gsub('_', ' ')), 5000)
+    local name = LABEL[off or what] or (CODE[what] or what == 'air') and L('Backup') or L('Tow truck')
+    Prompt('backup', yes and 'ok' or 'alert', name, yes and (off and L('Cancelled.') or L('En route.'))
+        or L('Unable: %s'):format((tostring(why):gsub('_', ' '))), 5000)
 end
 
 -- On its way or at work: the wheels offer "Cancel ..." instead. (A tow can't be called back.)

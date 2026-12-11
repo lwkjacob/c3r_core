@@ -24,6 +24,35 @@ const req = (name, args) => post('req', { name, args });
 
 const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const arr = (v) => (Array.isArray(v) ? v : []); // Lua sends an empty table as {}
+
+// c3r's language (locale.lua): English text -> its translation; tr('Call #%s', id) fills each %s in turn. The page's
+// fixed words are swapped as they appear (the watcher below). Records keep the words they were written in.
+let LANG = {};
+const tr = (s, ...a) => { const out = LANG[s] || s; let i = 0; return a.length ? out.replace(/%s/g, () => a[i++] ?? '') : out; };
+function trNode(n) {
+    if (n.nodeType === 3) {
+        const s = n.nodeValue.trim();
+        if (LANG[s] && LANG[s] !== s && !n.parentElement?.closest('textarea, pre')) n.nodeValue = n.nodeValue.replace(s, LANG[s]);
+        return;
+    }
+    if (n.nodeType !== 1 || n.closest('textarea, pre')) return;
+    const walk = document.createTreeWalker(n, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let x = n; x; x = walk.nextNode()) {
+        if (x.nodeType === 3) { trNode(x); continue; }
+        for (const a of ['title', 'placeholder', 'aria-label']) { const v = x.getAttribute(a); if (v && LANG[v]) x.setAttribute(a, LANG[v]); }
+    }
+}
+const watcher = new MutationObserver((list) => {
+    watcher.disconnect(); // (our own changes aren't news)
+    for (const m of list) { if (m.type === 'characterData') trNode(m.target); else m.addedNodes.forEach(trNode); }
+    watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
+});
+req('locale').then((d) => {
+    if (!d || Array.isArray(d) || d.error || !Object.keys(d).length) return;
+    LANG = d;
+    trNode(document.body);
+    watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
+});
 const money = (n) => '$' + Number(n || 0).toLocaleString();
 const pad = (n) => String(n).padStart(2, '0');
 const clock = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -80,8 +109,8 @@ let lastScreen = '';
 function setTitle(screen) {
     lastScreen = screen;
     if (isCad()) return ($('#title').textContent = screen === 'All Calls and All Units' ? 'CAD' : screen);
-    $('#title').textContent = CIV ? `lwk Citizen Portal | [${screen}]`
-        : `lwk Message Center | [MDT : ${screen} : Last Updated at ${clock(new Date())}]`;
+    $('#title').textContent = CIV ? `lwk Citizen Portal | [${tr(screen)}]`
+        : `lwk Message Center | [MDT : ${tr(screen)} : ${tr('Last Updated at %s', clock(new Date()))}]`;
 }
 
 // ─── toolbar ─────────────────────────────────────────────────────────────────
@@ -190,7 +219,7 @@ function setQuick(list) {
     $('#quick').querySelectorAll('button').forEach((b) => {
         b.onclick = () => {
             post('run', { intent: list[b.dataset.q].intent });
-            toast(`${list[b.dataset.q].label}: sent to dispatch`);
+            toast(tr('%s: sent to dispatch', list[b.dataset.q].label));
             setTimeout(async () => { // show the new status now, not at the next 5 s refresh
                 const token = seq;
                 await refresh();
@@ -211,7 +240,7 @@ function statusBar() {
         const a = arr(civ.characters).find((c) => c.key === civ.active);
         $('#sstatus').textContent = 'CIVILIAN';
         $('#sclock').textContent = clock(new Date());
-        $('#sunit').textContent = `Active: ${a ? `${a.first} ${a.last}` : 'none'}`;
+        $('#sunit').textContent = tr('Active: %s', a ? `${a.first} ${a.last}` : tr('none'));
         return;
     }
     const u = me();
@@ -220,11 +249,11 @@ function statusBar() {
     $('#sdot').className = 'dot' + (code === 'AVL' ? '' : ' busy');
     const since = u ? Math.max(0, now() - u.since) : 0;
     $('#ssince').textContent = `${pad(Math.floor(since / 3600))}:${pad(Math.floor(since / 60) % 60)}:${pad(Math.floor(since) % 60)}`;
-    $('#scall').textContent = init.current ? `Active Call #${init.current.id}` : 'No Active Call';
+    $('#scall').textContent = init.current ? tr('Active Call #%s', init.current.id) : 'No Active Call';
     $('#sclock').textContent = clock(new Date());
-    $('#sdrafts').textContent = `Drafts: ${arr(init.drafts).length}`;
-    $('#sunits').textContent = `Units: ${arr(init.units).length}`;
-    $('#sunit').textContent = `Unit: ${init.officer || '-'}`;
+    $('#sdrafts').textContent = tr('Drafts: %s', arr(init.drafts).length);
+    $('#sunits').textContent = tr('Units: %s', arr(init.units).length);
+    $('#sunit').textContent = tr('Unit: %s', init.officer || '-');
     $('#mycall').disabled = !init.current;
 }
 
@@ -323,7 +352,7 @@ function c3rRows(list) {
 async function joinCall(id) {
     const r = await req('joinCall', { id });
     if (r.error) return toast(r.error);
-    toast('Attached to the call.');
+    toast(tr('Attached to the call.'));
     await refresh();
     rerender();
 }
@@ -375,7 +404,7 @@ async function callScreen(token, id) {
     const [loc, zone] = splitLoc(s.location);
     const [st] = STATUS[s.status] || [up(s.status)];
     const units = arr(init.units).filter((u) => String(u.call) === String(s.id));
-    setTitle(`Call #${s.id}`);
+    setTitle(tr('Call #%s', s.id));
     view.innerHTML = `<div class="formbar"><h2>Call #${h(s.id)} - ${h(up(s.title || s.kind))}</h2><span class="badge ${h(s.status)}">${h(st)}</span>
             <span class="grow"></span>${r.coords ? '<button class="btn" id="wp">Set Waypoint</button>' : ''}
             ${s.status === 'pending' ? '<button class="btn" id="respond">Respond</button>' : ''}
@@ -386,7 +415,7 @@ async function callScreen(token, id) {
             <div><b>Elapsed:</b> ${h(age(s.started))}</div><div><b>Primary:</b> ${h(s.officer || '-')}</div>
             <div><b>Location:</b> ${h(loc || '-')}</div><div><b>City:</b> ${h(zone || '-')}</div>${r.caller ? `<div><b>Caller:</b> ${h(r.caller)}</div>` : ''}</div></fieldset>
         <div class="cols">
-            <fieldset class="grow"><legend>Units (${units.length})</legend><div class="pane" style="min-height:0">${grid([['Unit', ''], ['Status', '70px'], ['Time', '70px']],
+            <fieldset class="grow"><legend>${h(tr('Units (%s)', units.length))}</legend><div class="pane" style="min-height:0">${grid([['Unit', ''], ['Status', '70px'], ['Time', '70px']],
                 units.map((u) => ({ cells: [[u.unit, UNIT_COLOR[u.status]], [u.status, UNIT_COLOR[u.status]], [age(u.since)]] })), 'No units on this call.')}</div></fieldset>
             <fieldset class="grow"><legend>Persons and Vehicles</legend><div class="pane" id="cinv" style="min-height:0">${grid([['Type', '80px'], ['Identifier', '40%'], ['Description', '']], [
                 ...arr(r.people).map((p) => ({ open: `person:${p.key}`, cells: [['PERSON'], [up(`${p.last || ''}, ${p.first || ''}`), 'cy'], [p.dob ? `DOB ${p.dob}` : '']] })),
@@ -402,7 +431,7 @@ async function callScreen(token, id) {
         const w = await req('respond', { id: s.id });
         if (w.error) return toast(w.error);
         await req('waypoint', { id: s.id });
-        toast(`Responding to 911 #${s.id}. Waypoint set.`);
+        toast(tr('Responding to 911 #%s. Waypoint set.', s.id));
         await refresh();
         rerender();
     };
@@ -502,17 +531,17 @@ async function runQuery(token, q) {
     sfx.ran();
     const vehicles = arr(res.vehicles), people = arr(res.people);
     if (init.medic) {
-        $('#results').innerHTML = `<div class="sect">Patients (${people.length}) <small>double-click to open</small></div>
+        $('#results').innerHTML = `<div class="sect">${h(tr('Patients (%s)', people.length))} <small>double-click to open</small></div>
             <div class="pane">${grid([['Name', '34%'], ['DOB', '120px'], ['Sex', '80px'], ['Last seen', '']],
                 people.map((p) => ({ open: `person:${p.key}`, cells: [[`${p.last || ''}, ${p.first || ''}`.toUpperCase(), 'cy'], [p.dob], [p.gender],
                     [p.last_seen ? when(p.last_seen) : '']] })), 'No patients by that name.')}</div>`;
         return wire($('#results'));
     }
-    $('#results').innerHTML = `<div class="sect">Vehicles (${vehicles.length}) <small>double-click to open</small></div>
+    $('#results').innerHTML = `<div class="sect">${h(tr('Vehicles (%s)', vehicles.length))} <small>double-click to open</small></div>
         <div class="pane">${grid([['Plate', '90px'], ['Year', '52px'], ['Color', '12%'], ['Make', '14%'], ['Model', '14%'], ['Owner', ''], ['Flags', '22%']],
             vehicles.map((v) => ({ open: `vehicle:${v.plate}`, cells: [[v.plate, 'cy'], [v.year], [v.color], [v.make], [v.model], [v.owner],
                 [vehicleFlags(v).join(' '), 'rd']] })), 'No vehicles.')}</div>
-        <div class="sect">Persons (${people.length})</div>
+        <div class="sect">${h(tr('Persons (%s)', people.length))}</div>
         <div class="pane">${grid([['Name', '24%'], ['DOB', '96px'], ['Sex', '60px'], ['Licence', '12%'], ['Flags', ''], ['Contacts', '70px']],
             people.map((p) => ({ open: `person:${p.key}`, cells: [[`${p.last || ''}, ${p.first || ''}`.toUpperCase(), 'cy'], [p.dob], [p.gender],
                 [p.dl, p.dl_valid === false ? 'ye' : ''], [arr(p.flags).join(', '), 'rd'], [arr(p.contacts).length]] })), 'No persons.')}</div>`;
@@ -546,18 +575,18 @@ function recordBar(title, onNew, attachArgs) {
     $('#attach').onclick = async () => {
         const r = await req('attach', attachArgs);
         if (r.error) return toast(r.error);
-        toast(`Added to incident #${r.id}.`);
+        toast(tr('Added to incident #%s.', r.id));
         await refresh();
     };
 }
 
 function contactsGrid(list) {
     list = arr(list);
-    if (init.medic) return `<div class="sect">Patient Care Reports (${list.length}) <small>double-click to open</small></div>
+    if (init.medic) return `<div class="sect">${h(tr('Patient Care Reports (%s)', list.length))} <small>double-click to open</small></div>
         <div class="pane">${grid([['PCR#', '58px'], ['Complaint', '34%'], ['Medic', ''], ['Date', '130px']],
             list.map((r) => ({ open: `report:${r.id}`, cells: [[r.id, 'cy'], [up(r.title || '')], [r.officer], [when(r.started)]] })),
             'No earlier patient care reports.')}</div>`;
-    return `<div class="sect">Prior Contacts (${list.length}) <small>double-click to open</small></div>
+    return `<div class="sect">${h(tr('Prior Contacts (%s)', list.length))} <small>double-click to open</small></div>
         <div class="pane">${grid(CALL_COLS, callRows(list), 'No prior contacts.')}</div>`;
 }
 
@@ -568,7 +597,7 @@ async function personScreen(token, key) {
     const p = res.record;
     if (init.medic) { // (who they are and their care history: nothing police hold)
         setTitle('Patient');
-        view.innerHTML = `<div class="formbar"><h2>Patient: ${h(up(p.last))}, ${h(up(p.first))}</h2><span class="grow"></span>
+        view.innerHTML = `<div class="formbar"><h2>${h(tr('Patient: %s', `${up(p.last)}, ${up(p.first)}`))}</h2><span class="grow"></span>
             <button class="btn" id="newpcr">New PCR</button></div><div id="rec"></div>`;
         $('#newpcr').onclick = () => newReport({ person: p.key });
         $('#rec').innerHTML = returnPane('PATIENT', [
@@ -578,7 +607,7 @@ async function personScreen(token, key) {
         return wire(view);
     }
     setTitle('Person Return');
-    recordBar(`Person: ${up(p.last)}, ${up(p.first)}`, () => newReport({ person: p.key }), { person: p.key });
+    recordBar(tr('Person: %s', `${up(p.last)}, ${up(p.first)}`), () => newReport({ person: p.key }), { person: p.key });
     $('#rec').innerHTML = returnPane('QUERY RESPONSE - PERSON', [
         field('NAM', `${p.last || ''}, ${p.first || ''}`, 34) + field('DOB', p.dob, 18) + field('SEX', p.gender),
         field('ADR', p.address),
@@ -594,7 +623,7 @@ async function vehicleScreen(token, plate) {
     if (!res.record) return toast('Record not found.');
     const v = res.record;
     setTitle('Vehicle Return');
-    recordBar(`Vehicle: ${v.plate}`, () => newReport({ plate: v.plate }), { plate: v.plate });
+    recordBar(tr('Vehicle: %s', v.plate), () => newReport({ plate: v.plate }), { plate: v.plate });
     $('#rec').innerHTML = returnPane('QUERY RESPONSE - VEHICLE', [
         field('LIC', v.plate, 14) + field('VYR', v.year, 10) + field('VMA', v.make, 18) + field('VMO', v.model, 20) + field('VCO', v.color),
         field('REG OWNER', v.owner),
@@ -636,7 +665,7 @@ async function reportsScreen(token, filter) {
         if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = init.admin ? 'Confirm: delete every draft' : 'Confirm: delete all my drafts'; return; }
         const r = await req('deleteDrafts');
         if (r.error) return toast(r.error);
-        toast(`${r.count} draft${r.count === 1 ? '' : 's'} deleted.`);
+        toast(r.count === 1 ? tr('1 draft deleted.') : tr('%s drafts deleted.', r.count));
         await refresh();
         rerender();
     };
@@ -675,7 +704,7 @@ async function statsScreen(token, sort = 'seconds') {
     if (stale(token)) return;
     const up_first = sort === 'name' ? (a, b) => String(a.name).localeCompare(String(b.name)) : (a, b) => b[sort] - a[sort];
     const rows = arr(r.list).slice().sort(up_first).map((o) => ({ cells: STAT_COLS.map(([, k]) =>
-        k === 'name' ? [o.you ? `${o.name} (you)` : o.name, o.you ? 'cy' : ''] : [k === 'seconds' ? dutyTime(o[k]) : o[k]]) }));
+        k === 'name' ? [o.you ? tr('%s (you)', o.name) : o.name, o.you ? 'cy' : ''] : [k === 'seconds' ? dutyTime(o[k]) : o[k]]) }));
     $('#rlist').innerHTML = grid(STAT_COLS.map(([l, , w]) => [l, w]), rows, r.error || (r.off ? 'Stats are only available in game, with c3r running.' : 'No stats yet.'));
     wire($('#rlist'));
     $('#rlist').querySelectorAll('thead th:not(.rh)').forEach((th, i) => {
@@ -702,7 +731,7 @@ function pcrScreen(r) {
     const [loc, zone] = splitLoc(s.location);
     const at = (t) => (t ? hhmm(t) : '');
     const contact = pc.contact || s.started;
-    setTitle(`Patient Care Report #${s.id}`);
+    setTitle(tr('Patient Care Report #%s', s.id));
     const vit = (label, v) => v && `<tr><td>${h(label)}</td><td>${at(v.t)}</td><td>${h(v.hr ?? '-')}</td><td>${h(v.sys ? `${v.sys}/${v.dia}` : '---')}</td>
         <td>${h(v.spo2 != null ? `${v.spo2}%` : '-')}</td><td>${h(v.rr ?? '-')}</td><td>${h(v.etco2 ?? '-')}</td><td>${h(v.gcs ?? '-')}</td><td>${h(up(v.rhythm || ''))}</td></tr>`;
 
@@ -745,7 +774,7 @@ function pcrScreen(r) {
                     ${fbox('Destination', up(pc.hospital), 5)}</div>
                 <div class="fr"><div class="fb" style="grid-column:span 12"><span>Cardiac Arrest</span><b class="cks">${tick(pc.arrested, 'Yes')}${tick(!pc.arrested, 'No')}
                     ${tick(pc.rosc, 'ROSC achieved')}</b></div></div>
-                ${fhead(`Narrative (CHART)${auto ? ': auto, written from the care log until edited' : ''}`)}
+                ${fhead(auto ? tr('Narrative (CHART): auto, written from the care log until edited') : tr('Narrative (CHART)'))}
                 <textarea class="fnarr" id="narr" aria-label="Narrative" spellcheck="true" ${ro ? 'readonly' : ''}></textarea>
                 <div class="fcert">I certify that the care described above was given by me or under my direction, and that this report is true and correct.</div>
                 <div class="fr fsig">${fbox('Medic Signature', r.signed_by || '', 6, 'sig')}${fbox('Date Signed', r.signed_at ? when(r.signed_at) : '', 3)}${fbox('Unit', s.officer, 3)}</div>
@@ -755,7 +784,7 @@ function pcrScreen(r) {
     const narr = $('#narr');
     narr.value = draft ? draft.narrative : r.narrative || '';
     wire(view);
-    const tab = () => ($('#ftab').textContent = `Patient Care Report${dirty ? '*' : ''} - ${s.id} (${(STATUS[s.status] || [s.status])[0]})`);
+    const tab = () => ($('#ftab').textContent = `${tr('Patient Care Report')}${dirty ? '*' : ''} - ${s.id} (${(STATUS[s.status] || [s.status])[0]})`);
     tab();
     if (ro) return;
     const keep = () => { dirty = true; unsaved[s.id] = { form: 'pcr', charges: [], narrative: narr.value, auto }; tab(); };
@@ -765,7 +794,7 @@ function pcrScreen(r) {
         if (res.error) return toast(res.error);
         delete unsaved[s.id];
         (sign ? sfx.signed : sfx.saved)();
-        toast(sign ? `Patient care report #${s.id} signed.` : `Patient care report #${s.id} saved.`);
+        toast(sign ? tr('Patient care report #%s signed.', s.id) : tr('Patient care report #%s saved.', s.id));
         await refresh();
         rerender();
     };
@@ -778,7 +807,7 @@ function pcrScreen(r) {
         const res = await req('delete', { id: s.id });
         if (res.error) return toast(res.error);
         delete unsaved[s.id];
-        toast(`Patient care report #${s.id} deleted.`);
+        toast(tr('Patient care report #%s deleted.', s.id));
         await refresh();
         show(hist.length ? hist.pop() : homeScreen);
         fwd.length = 0;
@@ -867,10 +896,13 @@ async function reportScreen(token, id, presetForm) {
                 <div id="fcharges"></div>
                 ${fhead('Parties and vehicles on this report (double-click to open)')}
                 ${ptable(['Type', 'Identifier', 'Description', 'Flags'], parties, 'Nobody attached.')}
-                ${fhead(`Narrative${auto ? ' (auto: follows the timeline until edited)' : ''}`)}
+                ${fhead(auto ? tr('Narrative (auto: follows the timeline until edited)') : tr('Narrative'))}
                 <textarea class="fnarr" id="narr" aria-label="Narrative" spellcheck="true" ${ro ? 'readonly' : ''}></textarea>
                 <div class="fcert" id="fcert"></div>
                 <div class="fr fsig">${fbox('Officer Signature', r.signed_by || '', 6, 'sig')}${fbox('Date Signed', r.signed_at ? when(r.signed_at) : '', 3)}${fbox('Callsign', s.officer, 3)}</div>
+                ${arr(r.exhibits).length ? `${fhead('Evidence (lwk_evidence)')}
+                ${ptable(['Exhibit', 'Item', 'Collected', 'Lab'], arr(r.exhibits).map((x) =>
+                    `<tr><td>${h(x.tag)}</td><td>${h(x.label)}${x.street ? `<br>${h(x.street)}` : ''}</td><td>${hhmm(x.t)} ${h(x.by || '')}</td><td>${h(x.result || 'Pending')}</td></tr>`), '')}` : ''}
                 ${fhead('Incident log')}
                 ${ptable(['Time', 'Event'], arr(r.events).map((e) => `<tr><td>${hhmm(e.t)}</td><td>${h(e.text)}</td></tr>`), 'Nothing logged.')}
                 <div class="ffoot">${h(up(init.agency || 'San Andreas Police Department'))} &middot; FORM ${h(up(form))}-${h(s.id)} &middot; LWK DEVELOPMENT</div>
@@ -894,7 +926,7 @@ async function reportScreen(token, id, presetForm) {
         const w = await req('respond', { id: s.id });
         if (w.error) return toast(w.error);
         await req('waypoint', { id: s.id });
-        toast(`Responding to 911 #${s.id}. Waypoint set.`);
+        toast(tr('Responding to 911 #%s. Waypoint set.', s.id));
         await refresh();
         rerender();
     };
@@ -904,11 +936,11 @@ async function reportScreen(token, id, presetForm) {
 
     const chosen = () => list.filter((_, i) => $(`[data-c="${i}"]`)?.checked).map(chargeId);
     const keep = () => { if (!ro) { dirty = true; unsaved[s.id] = { form, charges: chosen(), narrative: narr.value, auto }; tab(); } };
-    const tab = () => ($('#ftab').textContent = `${formLabel(form)}${dirty ? '*' : ''} - ${s.id} (${(STATUS[s.status] || [s.status])[0]})`);
+    const tab = () => ($('#ftab').textContent = `${tr(formLabel(form))}${dirty ? '*' : ''} - ${s.id} (${(STATUS[s.status] || [s.status])[0]})`);
     narr.oninput = () => { auto = false; keep(); };
     const update = () => {
         const warn = form === 'warning', inc = form === 'incident';
-        $('#ftitle').textContent = up(FORM_TITLE[form] || formLabel(form));
+        $('#ftitle').textContent = up(tr(FORM_TITLE[form] || formLabel(form)));
         $('#fdef').textContent = inc ? 'Subject' : form === 'arrest' ? 'Arrestee' : 'Defendant';
         $('#chead').textContent = warn ? 'Violations' : 'Charges';
         $('#fcert').textContent = warn ? 'This is a warning only. No fine is due and no court appearance is required. A further violation may be cited.'
@@ -924,7 +956,7 @@ async function reportScreen(token, id, presetForm) {
                     ${fbox('Fine Amount', warn ? 'NONE' : money(c.fine), 3)}${fbox('Points', c.points || 0, 2)}</div>`).join('')
                 : frow(fbox('Section', '', 3), fbox('Violation', ro ? '' : 'NONE SELECTED: USE MANAGE CHARGES', 9, 'hint')))
             + frow(fbox('Counts', on.length, 3), fbox(warn ? 'Fine' : 'Total Fine', warn ? 'WRITTEN WARNING: NO FINE' : money(total), 6), fbox('Total Points', pts, 3));
-        $('#total').textContent = `${ids.length} selected · ` + (warn ? 'Written warning: no fine' : `Total fine: ${money(total)}`);
+        $('#total').textContent = `${tr('%s selected', ids.length)} · ` + (warn ? tr('Written warning: no fine') : tr('Total fine: %s', money(total)));
         view.querySelectorAll('.fpick').forEach((b) => b.classList.toggle('on', b.dataset.form === form));
         tab();
     };
@@ -950,7 +982,7 @@ async function reportScreen(token, id, presetForm) {
         if (res.error) return toast(res.error);
         delete unsaved[s.id];
         (sign ? sfx.signed : sfx.saved)();
-        toast(sign ? `Incident #${s.id} signed.` : `Incident #${s.id} saved.`);
+        toast(sign ? tr('Incident #%s signed.', s.id) : tr('Incident #%s saved.', s.id));
         await refresh();
         rerender();
     };
@@ -963,7 +995,7 @@ async function reportScreen(token, id, presetForm) {
         const res = await req('delete', { id: s.id });
         if (res.error) return toast(res.error);
         delete unsaved[s.id];
-        toast(`Incident #${s.id} deleted.`);
+        toast(tr('Incident #%s deleted.', s.id));
         await refresh();
         show(hist.length ? hist.pop() : homeScreen); // not goBack: Forward would lead to the deleted report
         fwd.length = 0;
@@ -1050,7 +1082,7 @@ function civCharForm(token, key) {
     const editing = !!c.key;
     setTitle(editing ? 'Edit Character' : 'New Character');
     const opt = (list, v) => list.map((o) => `<option ${o === v ? 'selected' : ''}>${h(o)}</option>`).join('');
-    view.innerHTML = `<div class="formbar"><h2>${editing ? `Edit: ${h(c.first)} ${h(c.last)}` : 'New Character'}</h2></div>
+    view.innerHTML = `<div class="formbar"><h2>${editing ? h(tr('Edit: %s', `${c.first} ${c.last}`)) : 'New Character'}</h2></div>
         <fieldset><legend>Identity</legend><div class="form2">
             <label for="f-first">First name</label><input class="txt" id="f-first" maxlength="40" ${editing ? 'disabled' : ''}>
             <label for="f-last">Last name</label><input class="txt" id="f-last" maxlength="40" ${editing ? 'disabled' : ''}>
@@ -1138,7 +1170,7 @@ function civReportScreen(token, id) {
     const lines = [`${up(r.form)}  #${r.id}`, `${up(r.kind)}${r.location ? ' - ' + up(r.location) : ''}`, `OFFICER/${up(r.officer)}   DATE/${when(r.started)}`, '',
         ...(arr(r.charges).length ? arr(r.charges).map((c) => `${c.id.padEnd(16)}${c.label.padEnd(40)}${money(c.fine)}`) : ['NO CHARGES']),
         '', `TOTAL/${money(r.total)}`, '', 'NARRATIVE', r.narrative || ''];
-    view.innerHTML = `<div class="formbar"><h2>Report #${h(r.id)}</h2></div><div class="pane"><pre class="return">${h(lines.join('\n'))}</pre></div>`;
+    view.innerHTML = `<div class="formbar"><h2>${h(tr('Report #%s', r.id))}</h2></div><div class="pane"><pre class="return">${h(lines.join('\n'))}</pre></div>`;
 }
 
 function civ911Screen() {
@@ -1153,7 +1185,7 @@ function civ911Screen() {
         const r = await req('civ911', { text: $('#e-text').value });
         if (r.error) return toast(r.error);
         $('#e-text').value = '';
-        toast(`911 call #${r.id} placed. Officers have been alerted.`, 5000);
+        toast(tr('911 call #%s placed. Officers have been alerted.', r.id), 5000);
     };
 }
 
@@ -1307,7 +1339,7 @@ async function signOn() {
     $('#signon').hidden = true;
     $('#veil').hidden = true;
     await refresh();
-    toast(`Signed on as ${init.officer}.`);
+    toast(tr('Signed on as %s.', init.officer));
 }
 $('#signok').onclick = signOn;
 $('#signcs').addEventListener('keydown', (e) => { if (e.key === 'Enter') signOn(); });

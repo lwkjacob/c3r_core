@@ -77,7 +77,7 @@ end
 local function open() open_mdt() end
 RegisterCommand(Config.OpenCommand, open, false)
 RegisterCommand('lwk_mdt_toggle', open, false) -- old name kept so players' rebinds survive
-RegisterKeyMapping('lwk_mdt_toggle', 'Open the MDT (lwk_mdt)', 'keyboard', Config.OpenKey)
+RegisterKeyMapping('lwk_mdt_toggle', L('Open the MDT (lwk_mdt)'), 'keyboard', Config.OpenKey)
 
 RegisterNUICallback('close', function(_, cb) close_mdt() cb({}) end)
 
@@ -97,7 +97,7 @@ RegisterNUICallback('req', function(data, cb)
         local p = GetEntityCoords(PlayerPedId())
         data.args = { text = type(data.args) == 'table' and data.args.text or nil, x = p.x, y = p.y, z = p.z, location = street_at(p) }
     end
-    request(data.name, data.args, function(res) cb(res or { error = 'No answer from the server.' }) end)
+    request(data.name, data.args, function(res) cb(res or { error = L('No answer from the server.') }) end)
 end)
 
 RegisterNUICallback('run', function(data, cb)

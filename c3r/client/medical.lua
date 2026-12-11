@@ -90,20 +90,20 @@ end
 local function items(p)
     local dead, pt = IsEntityDead(p), Patients[p] or {}
     return {
-        { action = 'vitals', label = 'Check vitals', icon = 'pulse', desc = 'Pulse, breathing and bleeding.' },
-        { action = 'cpr', label = 'CPR', icon = 'cpr', off = not dead and 'They have a pulse' or nil,
-          desc = 'Chest compressions. It sometimes brings back someone who has only just gone.' },
-        { action = 'pressure', label = 'Apply pressure', icon = 'bandage', off = dead and 'No pulse' or pt.stable and 'Bleeding controlled' or nil,
-          desc = 'Hold the wound so they stop bleeding out until paramedics arrive.' },
-        { action = 'narcan', label = 'Give Narcan', icon = 'medic', off = dead and 'No pulse' or nil,
-          desc = 'Reverses an opioid overdose for a while. It does nothing for anything else.' },
-        { action = 'cuff', label = 'Handcuff', icon = 'cuffs', off = dead and 'No pulse' or nil,
-          desc = 'Cuffed where they lie: face down, hands behind their back.' },
-        BackupActive('ambulance') and { action = 'cancel_ambulance', label = 'Cancel ambulance', icon = 'medic', desc = 'Call it off.' }
-            or { action = 'ambulance', label = 'Call ambulance', icon = 'medic', desc = 'Paramedics treat them and take them to hospital.' },
-        BackupActive('coroner') and { action = 'cancel_coroner', label = 'Cancel coroner', icon = 'file', desc = 'Call it off.' }
-            or { action = 'coroner', label = 'Call coroner', icon = 'file', off = not dead and 'Still alive' or nil,
-                 desc = 'The coroner takes the body away.' },
+        { action = 'vitals', label = L('Check vitals'), icon = 'pulse', desc = L('Pulse, breathing and bleeding.') },
+        { action = 'cpr', label = L('CPR'), icon = 'cpr', off = not dead and L('They have a pulse') or nil,
+          desc = L('Chest compressions. It sometimes brings back someone who has only just gone.') },
+        { action = 'pressure', label = L('Apply pressure'), icon = 'bandage', off = dead and L('No pulse') or pt.stable and L('Bleeding controlled') or nil,
+          desc = L('Hold the wound so they stop bleeding out until paramedics arrive.') },
+        { action = 'narcan', label = L('Give Narcan'), icon = 'medic', off = dead and L('No pulse') or nil,
+          desc = L('Reverses an opioid overdose for a while. It does nothing for anything else.') },
+        { action = 'cuff', label = L('Handcuff'), icon = 'cuffs', off = dead and L('No pulse') or nil,
+          desc = L('Cuffed where they lie: face down, hands behind their back.') },
+        BackupActive('ambulance') and { action = 'cancel_ambulance', label = L('Cancel ambulance'), icon = 'medic', desc = L('Call it off.') }
+            or { action = 'ambulance', label = L('Call ambulance'), icon = 'medic', desc = L('Paramedics treat them and take them to hospital.') },
+        BackupActive('coroner') and { action = 'cancel_coroner', label = L('Cancel coroner'), icon = 'file', desc = L('Call it off.') }
+            or { action = 'coroner', label = L('Call coroner'), icon = 'file', off = not dead and L('Still alive') or nil,
+                 desc = L('The coroner takes the body away.') },
     }
 end
 
@@ -138,7 +138,7 @@ function OpenMedical(p)
     open, target = true, p
     SetNuiFocus(true, true)
     SendNUIMessage({ type = 'radial', open = true, kind = 'casualty', key = KeyName('+c3r_interact', 'E'),
-                     title = IsEntityDead(p) and 'Unresponsive' or 'Injured', items = items(p) })
+                     title = IsEntityDead(p) and L('Unresponsive') or L('Injured'), items = items(p) })
     FocusPed(p)
 end
 
@@ -203,13 +203,13 @@ function DO.vitals(p)
     local gone = dead_for(p)
     if gone then
         local fresh = gone < M.cpr_window * 1000
-        return Prompt('medical', 'alert', 'No pulse',
-            fresh and 'Not breathing. Start CPR, and get paramedics on the way.' or 'Not breathing, and cold to the touch: they have been gone a while.', 9000)
+        return Prompt('medical', 'alert', L('No pulse'),
+            fresh and L('Not breathing. Start CPR, and get paramedics on the way.') or L('Not breathing, and cold to the touch: they have been gone a while.'), 9000)
     end
     local pt = Patients[p]
     local says = NetworkGetEntityIsNetworked(p) and Entity(p).state.c3r_vitals -- (a callout's: not everyone's bleeding)
-    Prompt('medical', 'info', 'Weak pulse',
-        says or pt and pt.stable and 'Breathing. The bleeding is under control.' or 'Breathing, but bleeding heavily. Apply pressure.', 9000)
+    Prompt('medical', 'info', L('Weak pulse'),
+        says or pt and pt.stable and L('Breathing. The bleeding is under control.') or L('Breathing, but bleeding heavily. Apply pressure.'), 9000)
 end
 
 function DO.cpr(p)
@@ -219,9 +219,9 @@ function DO.cpr(p)
     if not DoesEntityExist(p) or not IsEntityDead(p) then return end
     if gone < M.cpr_window * 1000 and math.random() < M.cpr_chance and control(p) and revive(p) then
         TriggerServerEvent('c3r:backup', 'revived', 'ambulance')
-        return Prompt('medical', 'ok', 'Pulse is back', "They're breathing. Get an ambulance on the way.", 9000)
+        return Prompt('medical', 'ok', L('Pulse is back'), L("They're breathing. Get an ambulance on the way."), 9000)
     end
-    Prompt('medical', 'alert', 'No response', 'Still no pulse.', 6000)
+    Prompt('medical', 'alert', L('No response'), L('Still no pulse.'), 6000)
 end
 
 function DO.pressure(p)
@@ -231,7 +231,7 @@ function DO.pressure(p)
     Patients[p] = Patients[p] or {}
     Patients[p].stable = math.max(GetEntityHealth(p), 1)
     TriggerServerEvent('c3r:backup', 'stabilised', 'ambulance')
-    Prompt('medical', 'ok', 'Bleeding controlled', 'They will hold on until paramedics arrive.', 7000)
+    Prompt('medical', 'ok', L('Bleeding controlled'), L('They will hold on until paramedics arrive.'), 7000)
 end
 
 function DO.narcan(p)
@@ -239,7 +239,7 @@ function DO.narcan(p)
     act(p, ANIM.vitals, 4000)
     if not DoesEntityExist(p) or IsEntityDead(p) then return false end
     -- (an overdose on a call: the call says what it did)
-    if not (NetworkGetEntityIsNetworked(p) and Entity(p).state.c3r_vitals) then Prompt('medical', 'info', 'Narcan given', 'No change.', 6000) end
+    if not (NetworkGetEntityIsNetworked(p) and Entity(p).state.c3r_vitals) then Prompt('medical', 'info', L('Narcan given'), L('No change.'), 6000) end
 end
 
 function DO.cuff(p) CuffDowned(p) end

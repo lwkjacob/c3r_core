@@ -18,11 +18,21 @@ local FAR_TALK = 20.0   -- m: no one's reach (a callout's `reach`) goes further 
 
 -- How far E reaches them: a callout person with `reach` is talked to from there, from cover.
 local function reach_of(ped) return NetworkGetEntityIsNetworked(ped) and Entity(ped).state.c3r_reach or NEAR_PERSON end
-local SEAT_NAMES = { [-1] = 'Driver', [0] = 'Front passenger', [1] = 'Rear passenger', [2] = 'Rear passenger' }
+local SEAT_NAMES = { [-1] = L('Driver'), [0] = L('Front passenger'), [1] = L('Rear passenger'), [2] = L('Rear passenger') }
 local STAYS_OPEN = { greet = true, ask = true, licence = true, breath = true, drugs = true, cite = true, warn = true } -- talk: keep the menu up
 local HEAD = 31086
 
-local function who(o) return (o.role == 'pedestrian' or o.role == nil) and 'Person' or SEAT_NAMES[o.seat] or 'Passenger' end
+-- Add-ons' own items under Tests (lwk_evidence's GSR swab): [id] = { label, icon, desc, off }. A pick fires the
+-- client event c3r:test (id, the person's net id).
+local Tests = {}
+exports('setTest', function(id, t)
+    if type(id) ~= 'string' then return end
+    Tests[id] = type(t) == 'table' and type(t.label) == 'string' and
+        { id = id, label = t.label, icon = t.icon or 'test', desc = t.desc, off = t.off } or nil
+end)
+AddEventHandler('onResourceStop', function(res) Tests[res] = nil end) -- (an add-on's own name as its id: gone with it)
+
+local function who(o) return (o.role == 'pedestrian' or o.role == nil) and L('Person') or SEAT_NAMES[o.seat] or L('Passenger') end
 
 -- Everyone from the stop who's still there and alive, nearest to the officer first.
 local function people(s)
@@ -95,12 +105,15 @@ local function open_menu(s, o)
         TriggerEvent('c3r:stop:task', 'stay', o.net)
     end
     browsing, open, target = nil, true, o
+    local tests = {}
+    for _, t in pairs(Tests) do tests[#tests + 1] = t end
+    table.sort(tests, function(a, b) return a.label < b.label end)
     SetNuiFocus(true, true)
     SendNUIMessage({ type = 'radial', open = true, kind = 'person', key = KeyName('+c3r_interact', 'E'),
                      who = who(o), role = o.role, medic = not OnPatrol(), following = o.following == true, foot = s.foot == true,
                      out = o.out == true or not IsPedInAnyVehicle(o.ped, false), -- (on foot is out, whatever another game last said)
                      cuffed = o.cuffed == true, escorted = o.escorted == true, seated = o.seated ~= nil, sitting = o.sitting == true,
-                     categories = s.categories, questions = o.questions or {},
+                     categories = s.categories, questions = o.questions or {}, tests = tests,
                      active = { police = BackupActive('police'), ambulance = BackupActive('ambulance'), cover = BackupActive('cover'),
                                 coroner = BackupActive('coroner'), taxi = BackupActive('taxi'), dot = BackupActive('dot') } })
     focus(o.ped)
@@ -154,7 +167,7 @@ end)
 
 RegisterCommand('+c3r_interact', function()
     local s = Stop
-    if open or MedicalOpen() then return end
+    if open or MedicalOpen() or AltHeld() then return end
     if LocalPlayer.state.c3rKeyE then return end -- (an add-on's own E is in reach: lwk_scene's pick up)
     if CalloutPlacing and CalloutPlacing() then return end -- (/c3rplace: E sets a point)
     if CalloutInspect and CalloutInspect() then return end -- evidence on a call, right beside you (client/callouts.lua)
@@ -189,7 +202,7 @@ RegisterCommand('+c3r_interact', function()
     if #list > 1 then browsing = { list = list, i = 1 } end
 end, false)
 RegisterCommand('-c3r_interact', function() end, false)
-RegisterKeyMapping('+c3r_interact', 'Traffic stop: talk to someone in the car (c3r)', 'keyboard', Config.InteractKey)
+RegisterKeyMapping('+c3r_interact', L('Traffic stop: talk to someone in the car (c3r)'), 'keyboard', Config.InteractKey)
 
 -- The hint (and, while picking, the marker and the arrow keys), every frame while in reach.
 CreateThread(function()
@@ -205,7 +218,7 @@ CreateThread(function()
             contact = free and nearest_contact(s) or nil
         end
         if browsing and browsing.free and (s or not contact) then browsing = nil end -- (a stop started, or walked off from them)
-        if not open and not down_open and ((s and in_reach(s)) or (free and contact) or down) then
+        if not open and not down_open and not AltHeld() and ((s and in_reach(s)) or (free and contact) or down) then
             if browsing then
                 for _, c in ipairs({ 174, 175, 176, 177, 191, 201 }) do DisableControlAction(0, c, true) end
                 local n = #browsing.list
@@ -279,6 +292,11 @@ RegisterNUICallback('pick', function(d, cb)
     local o = target
     if d.action == 'backup' then CloseMenu() return CallBackup(d.arg) end
     if not Stop or not o or type(d.action) ~= 'string' then return CloseMenu() end
+    if d.action == 'addon_test' then -- (an add-on's test: it does the rest)
+        CloseMenu()
+        if Tests[d.arg] then TriggerEvent('c3r:test', d.arg, o.net) end
+        return
+    end
     TriggerServerEvent('c3r:stop:act', d.action, d.arg, o.net)
     if d.action == 'cite' then OfficerClipboard() end
     if not STAYS_OPEN[d.action] then CloseMenu() end -- orders and endings: watch it happen

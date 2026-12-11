@@ -49,7 +49,7 @@ local function pos(e) return GetEntityCoords(e) end
 local function yes(v) return v == true or v == 1 end
 local function have() return ped ~= nil and DoesEntityExist(ped) and not IsEntityDead(ped) end
 local function up() return have() and mode ~= 'down' end
-local function say(kind, text, ms) Prompt('partner', kind, 'Partner', text, ms or 4000) end
+local function say(kind, text, ms) Prompt('partner', kind, L('Partner'), text, ms or 4000) end
 local function retask() issued, idling, stuck_since = {}, false, nil end
 
 -- ─── who's shooting ───────────────────────────────────────────────────────────
@@ -215,9 +215,9 @@ end
 local function my_car()
     local me = PlayerPedId()
     local veh = GetVehiclePedIsIn(me, false)
-    if veh == 0 or GetPedInVehicleSeat(veh, -1) ~= me then return nil, 'Sit in the driver seat of your car' end
-    if player_aboard(veh) then return nil, 'Another officer is with you' end
-    if not free_seat(veh) then return nil, 'No free seat' end
+    if veh == 0 or GetPedInVehicleSeat(veh, -1) ~= me then return nil, L('Sit in the driver seat of your car') end
+    if player_aboard(veh) then return nil, L('Another officer is with you') end
+    if not free_seat(veh) then return nil, L('No free seat') end
     return veh
 end
 
@@ -277,11 +277,11 @@ local function spawn()
     local model = P.copy_outfit ~= false and GetEntityModel(me) or GetHashKey(P.ped or 's_m_y_cop_01')
     if not load_model(model) then
         model = GetHashKey(P.ped or 's_m_y_cop_01')
-        if not load_model(model) then return say('info', 'No partner available.') end
+        if not load_model(model) then return say('info', L('No partner available.')) end
     end
     local p = CreatePedInsideVehicle(veh, 4, model, free_seat(veh), true, false)
     SetModelAsNoLongerNeeded(model)
-    if p == 0 then return say('info', 'No partner available.') end
+    if p == 0 then return say('info', L('No partner available.')) end
     ped, car, mode, hurt, busy, Fired = p, veh, 'ride', false, false, {}
     retask()
     SetEntityAsMissionEntity(p, true, true)
@@ -312,14 +312,14 @@ local function spawn()
     SetBlipColour(blip, 3)
     SetBlipScale(blip, 0.7)
     BeginTextCommandSetBlipName('STRING')
-    AddTextComponentSubstringPlayerName('Partner')
+    AddTextComponentSubstringPlayerName(L('Partner'))
     EndTextCommandSetBlipName(blip)
     wait_until(2000, function() return yes(NetworkGetEntityIsNetworked(p)) end)
     net = PedToNet(p) -- (again, now it's surely networked)
     SetNetworkIdCanMigrate(net, false)
     if hair then pcall(function() Entity(p).state:set('c3rHair', hair, true) end) end
     TriggerServerEvent('c3r:partner:spawned', net) -- (the server waits a moment for it, too)
-    say('ok', 'Partner on board.', 3000)
+    say('ok', L('Partner on board.'), 3000)
 end
 
 RegisterNetEvent('c3r:partner:answer', function(ok, why, wait)
@@ -327,9 +327,9 @@ RegisterNetEvent('c3r:partner:answer', function(ok, why, wait)
     if ok then return CreateThread(spawn) end
     if why == 'wait' then
         next_one = GetGameTimer() + (tonumber(wait) or 0) * 1000
-        return say('info', ('No partner free for another %d s.'):format(tonumber(wait) or 0))
+        return say('info', L('No partner free for another %d s.'):format(tonumber(wait) or 0))
     end
-    say('info', 'Partners are turned off on this server.')
+    say('info', L('Partners are turned off on this server.'))
 end)
 
 local function untag(p)
@@ -370,7 +370,7 @@ local function died()
     SetEntityAsNoLongerNeeded(p) -- (the body stays, for the coroner)
     next_one = GetGameTimer() + (P.cooldown or 300) * 1000
     TriggerServerEvent('c3r:partner:gone', 'dead')
-    say('alert', 'Officer down: your partner was killed.', 12000)
+    say('alert', L('Officer down: your partner was killed.'), 12000)
 end
 
 local function go_down()
@@ -383,7 +383,7 @@ local function go_down()
     SetNetworkIdCanMigrate(PedToNet(ped), true)
     set_blip(1)
     TriggerServerEvent('c3r:partner:down')
-    say('alert', 'Officer down: your partner is hurt. Call an ambulance: G ▸ Backup ▸ Ambulance.', 12000)
+    say('alert', L('Officer down: your partner is hurt. Call an ambulance: G ▸ Backup ▸ Ambulance.'), 12000)
 end
 
 -- Treated and back on their feet (an AI crew with no room in the back stands them up): a partner again, still hurt.
@@ -399,7 +399,7 @@ local function back_up()
     TriggerServerEvent('c3r:partner:up')
     set_blip(3)
     retask()
-    say('ok', 'Your partner is back on their feet.', 5000)
+    say('ok', L('Your partner is back on their feet.'), 5000)
 end
 
 local function get_hurt()
@@ -408,7 +408,7 @@ local function get_hurt()
     if wait_until(1000, function() return HasAnimSetLoaded(LIMP) end) then SetPedMovementClipset(ped, LIMP, 1.0) end
     set_blip(17)
     retask()
-    say('alert', "Your partner's hit. They're holding where they are.", 6000)
+    say('alert', L("Your partner's hit. They're holding where they are."), 6000)
 end
 
 -- ─── where they go ────────────────────────────────────────────────────────────
@@ -594,7 +594,7 @@ local function chasing(now)
     if IsPedInAnyVehicle(ped, false) then return leave_car() end
     if #(pos(r) - pos(ped)) < 1.6 then
         if NetworkHasControlOfEntity(r) then SetPedToRagdoll(r, 4000, 4000, 0, false, false, false) end
-        say('ok', 'Suspect tackled.', 3000)
+        say('ok', L('Suspect tackled.'), 3000)
         chase_ped, mode = nil, 'follow'
         return retask()
     end
@@ -637,7 +637,7 @@ end
 
 -- The plate, run once a car's stopped: lwk_control's dispatcher reads it back (and the card stays quiet), the MDT has it.
 local function run_plate(s)
-    say('info', 'Running the plate…', (P.plate_delay or 4000) + 1500)
+    say('info', L('Running the plate…'), (P.plate_delay or 4000) + 1500)
     Wait(P.plate_delay or 4000)
     if Stop ~= s or not up() or not DoesEntityExist(s.veh) then return end
     local radio = false
@@ -755,7 +755,7 @@ CreateThread(function()
                 local was_down = mode == 'down'
                 release('quiet')
                 TriggerServerEvent('c3r:partner:gone', was_down and 'hospital' or 'gone')
-                if was_down then say('info', 'Your partner was taken to hospital. Ask for a new one: G ▸ Partner.', 8000) end
+                if was_down then say('info', L('Your partner was taken to hospital. Ask for a new one: G ▸ Partner.'), 8000) end
             elseif not OnPatrol() then
                 release('off')
             else
@@ -772,9 +772,9 @@ end)
 local JOB_MS = { cuff = 4500, frisk = 7500, escort = 800, seat = 1200, search_car = 9000 }
 
 local function role_name(o)
-    if o.role == 'driver' then return 'Driver' end
-    if o.role == 'passenger' then return o.seat == 0 and 'Front passenger' or ('Rear passenger %d'):format(math.max(1, (o.seat or 1))) end
-    return 'Person'
+    if o.role == 'driver' then return L('Driver') end
+    if o.role == 'passenger' then return o.seat == 0 and L('Front passenger') or L('Rear passenger %d'):format(math.max(1, (o.seat or 1))) end
+    return L('Person')
 end
 
 local ABLE = {
@@ -820,7 +820,7 @@ local function job(name, o)
             TriggerServerEvent('c3r:stop:act', name, nil, name ~= 'search_car' and o.net or nil, nil, 'partner')
             Wait(JOB_MS[name])
         elseif busy then
-            say('info', "Couldn't get to them.", 3000)
+            say('info', L("Couldn't get to them."), 3000)
         end
         PartnerDoing = nil -- (an order that came to nothing: never the officer's own next one)
         busy = false
@@ -874,7 +874,7 @@ function PartnerOrder(name, net)
     end
     if name == 'dismiss' and ped then release('dismissed') return true end -- (down with no medic coming: sent off too)
     if not up() then
-        say('info', have() and 'Your partner is down.' or 'You have no partner. Ask for one: G ▸ Partner.', 3500)
+        say('info', have() and L('Your partner is down.') or L('You have no partner. Ask for one: G ▸ Partner.'), 3500)
         return false, 'no_partner'
     end
     if name == 'holster' then
@@ -884,14 +884,14 @@ function PartnerOrder(name, net)
         return true
     end
     if name == 'uniform' then
-        if not wear_mine(ped, false) then say('info', "They can't wear your uniform (another model).", 3500) return false, 'model' end
+        if not wear_mine(ped, false) then say('info', L("They can't wear your uniform (another model)."), 3500) return false, 'model' end
         return true
     end
     if not PartnerRules.may_order(name, shots_on()) then
-        say('alert', 'Not while shots are being fired.', 3000)
+        say('alert', L('Not while shots are being fired.'), 3000)
         return false, 'shots'
     end
-    if busy then say('info', 'Busy.', 2000) return false, 'busy' end
+    if busy then say('info', L('Busy.'), 2000) return false, 'busy' end
     if name == 'follow' then
         if mode == 'door' then leave_door() end
         mode, chase_ped, told_follow = 'follow', nil, Stop
@@ -909,7 +909,7 @@ function PartnerOrder(name, net)
         if stop_car(Stop) then job(name, nil) return true end
         local veh = (not Stop or Casual(Stop)) and car_here()
         if not veh then
-            say('info', 'No car to search.', 3000)
+            say('info', L('No car to search.'), 3000)
             return false, 'no_car'
         end
         -- a callout's car, a parked one: it becomes the stop first, as for the officer's own G ▸ Vehicle ▸ Search
@@ -922,7 +922,7 @@ function PartnerOrder(name, net)
             if not Stop then RequestVehicle(veh) end
             local ok = wait_until(4000, function() return Stop ~= nil and Stop.veh == veh end)
             busy = false
-            if ok and up() then job(name, nil) else say('info', "Couldn't search that car.", 3000) end
+            if ok and up() then job(name, nil) else say('info', L("Couldn't search that car."), 3000) end
         end)
         return true
     end
@@ -931,11 +931,11 @@ function PartnerOrder(name, net)
     for _, x in ipairs(list) do if x.net == net then o = x end end
     o = o or (net == nil and nearest(list))
     if not o then
-        say('info', name == 'chase' and 'Nobody running.' or 'Nobody for that.', 3000)
+        say('info', name == 'chase' and L('Nobody running.') or L('Nobody for that.'), 3000)
         return false, 'nobody'
     end
     if name == 'chase' then
-        if hurt then say('info', "They're hurt: they can't run.", 3000) return false, 'hurt' end
+        if hurt then say('info', L("They're hurt: they can't run."), 3000) return false, 'hurt' end
         chase_ped, mode = o.ped, 'chase'
         retask()
         return true
@@ -962,7 +962,7 @@ end
 local function people_item(lv, name, label, icon, shots)
     local list = fits(name)
     if #list == 0 then return nil end
-    local off = shots and PartnerRules.CLOSE_IN[name] and 'Shots fired' or busy and 'Busy' or nil
+    local off = shots and PartnerRules.CLOSE_IN[name] and L('Shots fired') or busy and L('Busy') or nil
     if #list == 1 then return { action = 'partner:' .. name, arg = list[1].net, label = label, icon = icon, off = off } end
     local items = {}
     for _, o in ipairs(list) do items[#items + 1] = { action = 'partner:' .. name, arg = o.net, label = role_name(o), icon = icon, off = off } end
@@ -975,33 +975,33 @@ function PartnerWheel()
     local lv = {}
     if not up() then
         local off
-        if P.enabled == false then off = 'Turned off on this server'
-        elseif have() then off = 'Your partner is down'
-        elseif GetGameTimer() < next_one then off = ('In %d s'):format(math.ceil((next_one - GetGameTimer()) / 1000))
+        if P.enabled == false then off = L('Turned off on this server')
+        elseif have() then off = L('Your partner is down')
+        elseif GetGameTimer() < next_one then off = L('In %d s'):format(math.ceil((next_one - GetGameTimer()) / 1000))
         else local _, why = my_car() off = why end
-        local items = { { action = 'partner:request', label = 'Request partner', icon = 'people', off = off } }
-        if have() then items[2] = { action = 'partner:dismiss', label = 'Stand them down', icon = 'wave' } end
+        local items = { { action = 'partner:request', label = L('Request partner'), icon = 'people', off = off } }
+        if have() then items[2] = { action = 'partner:dismiss', label = L('Stand them down'), icon = 'wave' } end
         return items, lv
     end
     local shots = shots_on()
     local items = {
-        { action = 'partner:follow', label = 'Follow me', icon = 'follow' },
-        { action = 'partner:hold', label = 'Hold here', icon = 'hand' },
-        { action = 'partner:in', label = 'Get in the car', icon = 'in' },
+        { action = 'partner:follow', label = L('Follow me'), icon = 'follow' },
+        { action = 'partner:hold', label = L('Hold here'), icon = 'hand' },
+        { action = 'partner:in', label = L('Get in the car'), icon = 'in' },
     }
     local function add(it) if it then items[#items + 1] = it end end
-    add(people_item(lv, 'chase', 'Chase', 'walk', shots))
-    add(people_item(lv, 'cuff', 'Cuff', 'cuffs', shots))
-    add(people_item(lv, 'frisk', 'Frisk', 'search', shots))
-    add(people_item(lv, 'escort', 'Escort', 'escort', shots))
-    add(people_item(lv, 'seat', 'Seat in car', 'in', shots))
+    add(people_item(lv, 'chase', L('Chase'), 'walk', shots))
+    add(people_item(lv, 'cuff', L('Cuff'), 'cuffs', shots))
+    add(people_item(lv, 'frisk', L('Frisk'), 'search', shots))
+    add(people_item(lv, 'escort', L('Escort'), 'escort', shots))
+    add(people_item(lv, 'seat', L('Seat in car'), 'in', shots))
     local s = Stop
     if stop_car(s) or ((not s or Casual(s)) and car_here()) then
-        add({ action = 'partner:search_car', label = 'Search vehicle', icon = 'car', off = shots and 'Shots fired' or busy and 'Busy' or nil })
+        add({ action = 'partner:search_car', label = L('Search vehicle'), icon = 'car', off = shots and L('Shots fired') or busy and L('Busy') or nil })
     end
-    if drawn() then add({ action = 'partner:holster', label = 'Holster', icon = 'hand' }) end
-    add({ action = 'partner:uniform', label = 'Match my uniform', icon = 'id' })
-    add({ action = 'partner:dismiss', label = 'Dismiss', icon = 'wave' })
+    if drawn() then add({ action = 'partner:holster', label = L('Holster'), icon = 'hand' }) end
+    add({ action = 'partner:uniform', label = L('Match my uniform'), icon = 'id' })
+    add({ action = 'partner:dismiss', label = L('Dismiss'), icon = 'wave' })
     return items, lv
 end
 

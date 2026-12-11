@@ -37,7 +37,7 @@ end
 local function unit()
     local cs = GetResourceState('lwk_control') == 'started' and exports.lwk_control:getCallsign()
         or LocalPlayer.state.lwkMdtCallsign
-    if LocalPlayer.state.c3rService == 'ambulance' then return cs and cs ~= '' and cs or P.noCallsignMedic or 'Paramedic' end
+    if LocalPlayer.state.c3rService == 'ambulance' then return cs and cs ~= '' and cs or P.noCallsignMedic or L('Paramedic') end
     return cs and cs ~= '' and cs or P.noCallsign
 end
 

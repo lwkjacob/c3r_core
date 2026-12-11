@@ -115,16 +115,16 @@ Records.findings_text = findings_text
 -- ─── lwk_control intents -> timeline lines ───────────────────────────────────
 
 local SERVICES = {
-    ambulance = 'Ambulance', police = 'Prisoner transport', tow = 'Tow truck', coroner = 'Coroner',
-    fire = 'Fire department', mechanic = 'Mechanic', roadservice = 'Road service',
-    animalrescue = 'Animal control', taxi = 'Taxi', dot = 'DOT crew',
+    ambulance = N('Ambulance'), police = N('Prisoner transport'), tow = N('Tow truck'), coroner = N('Coroner'),
+    fire = N('Fire department'), mechanic = N('Mechanic'), roadservice = N('Road service'),
+    animalrescue = N('Animal control'), taxi = N('Taxi'), dot = N('DOT crew'),
 }
 
 local ACTIONS = {
-    hold_traffic = 'Traffic held', release_traffic = 'Traffic released', cancel_traffic_hold = 'Traffic released',
-    air_support = 'Air support requested', cancel_backup = 'Backup cancelled', panic = '10-99, officer down',
-    complete_callout = 'Code 4, scene clear',
-    ['status_10-8'] = 'In service (10-8)', ['status_10-6'] = 'Busy (10-6)', ['status_10-97'] = 'On scene (10-97)',
+    hold_traffic = N('Traffic held'), release_traffic = N('Traffic released'), cancel_traffic_hold = N('Traffic released'),
+    air_support = N('Air support requested'), cancel_backup = N('Backup cancelled'), panic = N('10-99, officer down'),
+    complete_callout = N('Code 4, scene clear'),
+    ['status_10-8'] = N('In service (10-8)'), ['status_10-6'] = N('Busy (10-6)'), ['status_10-97'] = N('On scene (10-97)'),
 }
 
 -- Plate and name checks need the records, so the server words those itself.
@@ -144,11 +144,11 @@ end
 -- ─── reports ─────────────────────────────────────────────────────────────────
 
 Records.KIND = {
-    stop = 'Traffic stop', callout = 'Callout', pursuit = 'Vehicle pursuit', contact = 'Field contact', manual = 'Report',
-    call911 = '911 Call', patient = 'Patient care',
+    stop = N('Traffic stop'), callout = N('Callout'), pursuit = N('Vehicle pursuit'), contact = N('Field contact'), manual = N('Report'),
+    call911 = N('911 Call'), patient = N('Patient care'),
 }
-Records.FORMS = { warning = 'Written Warning', citation = 'Citation', arrest = 'Arrest Report', incident = 'Incident Report',
-                  pcr = 'Patient Care Report' }
+Records.FORMS = { warning = N('Written Warning'), citation = N('Citation'), arrest = N('Arrest Report'), incident = N('Incident Report'),
+                  pcr = N('Patient Care Report') }
 Records.FORM_ORDER = { 'warning', 'citation', 'arrest', 'incident' } -- the order the form picker shows
 
 function Records.default_form(inc)
@@ -249,6 +249,14 @@ function Records.narrative(inc, people, vehicles, date_fmt)
     if #inc.events > 0 then
         lines[#lines + 1] = ''
         for _, e in ipairs(inc.events) do lines[#lines + 1] = os.date('%H:%M', e.t) .. '  ' .. e.text end
+    end
+    if inc.exhibits and #inc.exhibits > 0 then -- bagged by lwk_evidence
+        lines[#lines + 1] = ''
+        lines[#lines + 1] = 'Evidence:'
+        for _, x in ipairs(inc.exhibits) do
+            lines[#lines + 1] = ('%s  %s%s, collected %s by %s. Lab: %s'):format(x.tag, x.label, x.street and (', ' .. x.street) or '',
+                os.date('%H:%M', x.t), x.by or 'unknown', x.result or 'pending')
+        end
     end
     if inc.dialogue and #inc.dialogue > 0 then -- spoken exchanges from lwk_npcai
         lines[#lines + 1] = ''

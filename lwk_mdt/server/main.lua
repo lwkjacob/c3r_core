@@ -391,16 +391,16 @@ AddEventHandler('c3r:patientReport', function(src, r)
 end)
 
 AddEventHandler('c3r:stopStarted', function(src, ped, veh)
-    start(src, 'stop', nil, 'Traffic stop initiated')
+    start(src, 'stop', nil, N('Traffic stop initiated'))
     add_vehicle(src, veh, 'Stopped')
     add_person(src, ped, 'Driver')
 end)
 
 -- outcome -> timeline line, and the form the draft starts as
 local OUTCOME = {
-    cited = { 'Citation issued', 'citation' }, warning = { 'Warning given', 'warning' },
-    released = { 'Released, no action' }, fled = { 'Subject fled', 'arrest' }, cancelled = { 'Stop cleared' },
-    arrested = { 'Subject arrested', 'arrest' },
+    cited = { N('Citation issued'), 'citation' }, warning = { N('Warning given'), 'warning' },
+    released = { N('Released, no action') }, fled = { N('Subject fled'), 'arrest' }, cancelled = { N('Stop cleared') },
+    arrested = { N('Subject arrested'), 'arrest' },
 }
 
 AddEventHandler('c3r:stopEnded', function(src, outcome)
@@ -414,14 +414,14 @@ AddEventHandler('c3r:stopEnded', function(src, outcome)
 end)
 
 AddEventHandler('c3r:pursuitStarted', function(src, ped, veh)
-    start(src, 'pursuit', nil, 'Pursuit initiated')
+    start(src, 'pursuit', nil, N('Pursuit initiated'))
     add_vehicle(src, veh, 'Pursued')
     add_person(src, ped, 'Suspect')
 end)
 
 AddEventHandler('c3r:pursuitEnded', function(src)
     local inc = current(src)
-    if inc then event(inc, 'Pursuit ended') end
+    if inc then event(inc, N('Pursuit ended')) end
 end)
 
 local function issue_warrant(id, text)
@@ -476,7 +476,7 @@ AddEventHandler('c3r:calloutAccepted', function(src, c)
         TriggerClientEvent('lwk_mdt:where', src, joined.id)
         return
     end
-    local inc = start(src, 'callout', str(c.name, 60), 'Callout accepted')
+    local inc = start(src, 'callout', str(c.name, 60), N('Callout accepted'))
     inc.callout = id
     local street = str(c.street, 80)
     if street and not inc.location then inc.location = street end
@@ -495,7 +495,7 @@ end)
 
 AddEventHandler('c3r:calloutEnded', function(src, completed)
     local inc = current(src)
-    if inc and inc.kind == 'callout' then close(src, completed and 'Callout completed' or 'Callout ended') end
+    if inc and inc.kind == 'callout' then close(src, completed and N('Callout completed') or N('Callout ended')) end
 end)
 
 -- ─── lwk_control intents (relayed by the client) ─────────────────────────────
@@ -690,7 +690,7 @@ end
 -- player, so the next session's sign-on starts with them filled in.
 function H.signOn(src, a)
     local cs = clean_callsign(a.callsign)
-    if not cs then return { error = 'Use letters, numbers and dashes, e.g. 1-ADAM-12.' } end
+    if not cs then return { error = L('Use letters, numbers and dashes, e.g. 1-ADAM-12.') } end
     local p = Meta['prefs:' .. license(src)] or {}
     p.callsign = cs
     if STYLES[a.style] then p.style = a.style end
@@ -701,6 +701,7 @@ function H.signOn(src, a)
     return { ok = true, prefs = prefs(src) }
 end
 H.settings = H.signOn
+H.locale = function() return Lang end -- (the page's words in c3r's language: locale.lua)
 
 -- Joined: the callout popup setting counts from the start, MDT opened or not.
 RegisterNetEvent('lwk_mdt:hello', function()
@@ -856,9 +857,42 @@ function H.report(src, a)
         narrative = inc.narrative or Records.narrative(inc, people, vehicles, Config.DateFormat),
         auto = inc.narrative == nil, events = inc.events, people = people, vehicles = vehicles,
         can_edit = can_edit(src, inc), signed_by = inc.signed_by, signed_at = inc.signed_at,
-        coords = inc.coords, caller = inc.caller, pcr = inc.pcr,
+        coords = inc.coords, caller = inc.caller, pcr = inc.pcr, exhibits = inc.exhibits,
     }
 end
+
+-- lwk_evidence: a bagged item onto the officer's open incident (a new contact report if none is open).
+-- ex = { label, street }. -> incident id, exhibit tag ("EX-412-3") | nil
+exports('AddExhibit', function(src, ex)
+    src = tonumber(src)
+    -- (not loaded yet: ensure() would wait, and a call from another resource can't)
+    if not loaded or not src or type(ex) ~= 'table' or not str(ex.label, 80) or medic(src) then return nil end
+    local inc = ensure(src)
+    inc.exhibits = inc.exhibits or {}
+    if #inc.exhibits >= 50 then return nil end
+    local n = #inc.exhibits + 1
+    local x = { n = n, tag = ('EX-%d-%d'):format(inc.id, n), label = str(ex.label, 80), street = str(ex.street, 80),
+                t = os.time(), by = officer(src) }
+    inc.exhibits[n] = x
+    event(inc, ('Evidence bagged: %s, %s'):format(x.tag, x.label:lower()))
+    return inc.id, x.tag
+end)
+
+-- lwk_evidence: the lab's result for an exhibit, any time later (the report may be closed or signed by then).
+exports('SetLabResult', function(id, tag, text)
+    local inc = Incidents[tonumber(id) or -1]
+    text = str(text, 200)
+    if not inc or not text or type(tag) ~= 'string' then return false end
+    for _, x in ipairs(inc.exhibits or {}) do
+        if x.tag == tag then
+            x.result = text
+            inc.updated = os.time()
+            save_inc(inc)
+            return true
+        end
+    end
+    return false
+end)
 
 -- lwk_npcai writes a prose narrative for a freshly drafted report (lwk_mdt:reportDrafted). Only while the
 -- report is an untouched draft: an officer's own edit or a signature always wins.
@@ -888,7 +922,7 @@ end)
 
 function H.save(src, a)
     local inc = Incidents[tonumber(a.id) or -1]
-    if not inc or not can_edit(src, inc) then return { error = 'You can only edit your own reports.' } end
+    if not inc or not can_edit(src, inc) then return { error = L('You can only edit your own reports.') } end
     local patient = inc.kind == 'patient'
     if patient then -- (no form to pick, nothing to charge)
         inc.form, inc.charges, inc.total = 'pcr', {}, 0
@@ -917,7 +951,7 @@ end
 
 function H.delete(src, a)
     local inc = Incidents[tonumber(a.id) or -1]
-    if not inc or not can_edit(src, inc) then return { error = 'You can only delete your own reports.' } end
+    if not inc or not can_edit(src, inc) then return { error = L('You can only delete your own reports.') } end
     detach(inc.id)
     Incidents[inc.id] = nil
     forget('i', inc.id)
@@ -974,9 +1008,9 @@ end
 -- "Add to Incident" on a person or vehicle return: attach it to the officer's open call.
 function H.attach(src, a)
     local inc = current(src)
-    if not inc then return { error = 'You have no open incident.' } end
+    if not inc then return { error = L('You have no open incident.') } end
     local p, v = People[str(a.person, 160) or ''], Vehicles[Records.plate_key(a.plate) or '']
-    if not p and not v then return { error = 'Record not found.' } end
+    if not p and not v then return { error = L('Record not found.') } end
     if p and not has(inc.people, p.key) then
         inc.people[#inc.people + 1] = p.key
         p.contacts = Records.add_unique(p.contacts, inc.id)
@@ -1013,7 +1047,7 @@ local function civ_person(a, old)
     local first, last, dob = str(a.first, 40), str(a.last, 40), str(a.dob, 10)
     if old then first, last, dob = old.first, old.last, old.dob end
     if not first or not last or not (dob and dob:match('^%d%d/%d%d/%d%d%d%d$')) then
-        return nil, 'First name, last name and date of birth (MM/DD/YYYY) are required.'
+        return nil, L('First name, last name and date of birth (MM/DD/YYYY) are required.')
     end
     local dl = DL[a.dl] ~= nil and a.dl or 'Valid'
     local flags = {}
@@ -1058,11 +1092,11 @@ function H.civSave(src, a)
     local old
     if a.key then
         old = People[str(a.key, 160) or '']
-        if not mine(old, src) then return { error = 'Not your character.' } end
+        if not mine(old, src) then return { error = L('Not your character.') } end
     end
     local p, err = civ_person(a, old)
     if not p then return { error = err } end
-    if not old and People[p.key] then return { error = 'Someone with that name and date of birth is already on file.' } end
+    if not old and People[p.key] then return { error = L('Someone with that name and date of birth is already on file.') } end
     p = Records.merge(old or {}, p) -- keeps prior contacts
     p.civ, p.last_seen = license(src), os.time()
     People[p.key] = p
@@ -1076,7 +1110,7 @@ end
 
 function H.civDelete(src, a)
     local p = People[str(a.key, 160) or '']
-    if not mine(p, src) then return { error = 'Not your character.' } end
+    if not mine(p, src) then return { error = L('Not your character.') } end
     People[p.key] = nil
     forget('p', p.key)
     for pl, v in pairs(Vehicles) do
@@ -1088,14 +1122,14 @@ end
 
 function H.civActive(src, a)
     local p = People[str(a.key, 160) or '']
-    if not mine(p, src) then return { error = 'Not your character.' } end
+    if not mine(p, src) then return { error = L('Not your character.') } end
     set_active(p.civ, p.key)
     return { ok = true }
 end
 
 function H.civVehicle(src, a)
     local v = Vehicles[Records.plate_key(a.plate) or '']
-    if not mine(v, src) then return { error = 'Not your vehicle.' } end
+    if not mine(v, src) then return { error = L('Not your vehicle.') } end
     v.reg_valid, v.ins_valid, v.stolen = a.reg_valid == true, a.ins_valid == true, a.stolen == true
     save('v', v.plate, v)
     return { ok = true }
@@ -1103,7 +1137,7 @@ end
 
 function H.civUnreg(src, a)
     local v = Vehicles[Records.plate_key(a.plate) or '']
-    if not mine(v, src) then return { error = 'Not your vehicle.' } end
+    if not mine(v, src) then return { error = L('Not your vehicle.') } end
     Vehicles[v.plate] = nil
     forget('v', v.plate)
     return { ok = true }
@@ -1142,7 +1176,7 @@ RegisterNetEvent('lwk_mdt:showid', function(target)
     if not close_enough then return TriggerClientEvent('lwk_mdt:idcard', src, card) end
     TriggerClientEvent('lwk_mdt:idcard', target, card)
     if Units[target] then show_record(target, { type = 'person', key = p.key }) end -- an officer gets the record too
-    notify(src, 'You showed your ID.')
+    notify(src, L('You showed your ID.'))
 end)
 
 -- ─── 911 ─────────────────────────────────────────────────────────────────────
@@ -1156,11 +1190,11 @@ end
 
 function H.civ911(src, a)
     local text = str(a.text, 300)
-    if not text then return { error = 'Describe your emergency.' } end
+    if not text then return { error = L('Describe your emergency.') } end
     local x, y, z = tonumber(a.x), tonumber(a.y), tonumber(a.z)
-    if not x or not y then return { error = 'Your location is unavailable.' } end
+    if not x or not y then return { error = L('Your location is unavailable.') } end
     if Last911[src] and os.time() - Last911[src] < Config.Call911Cooldown then
-        return { error = 'Your last call is still being handled. Try again in a minute.' }
+        return { error = L('Your last call is still being handled. Try again in a minute.') }
     end
     Last911[src] = os.time()
     local p = active(src)
@@ -1189,24 +1223,24 @@ end
 -- "Set Waypoint" on a call: the exact spot, which only the server holds.
 function H.waypoint(src, a)
     local inc = Incidents[tonumber(a.id) or -1]
-    if not inc or not inc.coords then return { error = 'No location on this call.' } end
+    if not inc or not inc.coords then return { error = L('No location on this call.') } end
     TriggerClientEvent('lwk_mdt:waypoint', src, inc.coords.x, inc.coords.y)
     return { ok = true }
 end
 
 -- Onto a c3r call from the board, whoever's on it, popup or not.
 function H.joinCall(src, a)
-    if GetResourceState('c3r') ~= 'started' then return { error = 'Calls are not available.' } end
+    if GetResourceState('c3r') ~= 'started' then return { error = L('Calls are not available.') } end
     local ok, done, why = pcall(function() return exports.c3r:joinCall(src, tonumber(a.id)) end)
-    if not ok or not done then return { error = why == 'already_on_call' and 'You are already on a call.' or 'Unable to attach to that call.' } end
+    if not ok or not done then return { error = why == 'already_on_call' and L('You are already on a call.') or L('Unable to attach to that call.') } end
     return { ok = true }
 end
 
 -- An officer takes a pending 911: it becomes their open incident.
 function H.respond(src, a)
     local inc = Incidents[tonumber(a.id) or -1]
-    if not inc or inc.kind ~= 'call911' then return { error = 'Call not found.' } end
-    if inc.status ~= 'pending' then return { error = 'Another unit already has this call.' } end
+    if not inc or inc.kind ~= 'call911' then return { error = L('Call not found.') } end
+    if inc.status ~= 'pending' then return { error = L('Another unit already has this call.') } end
     if current(src) then close(src) end
     inc.status, inc.author, inc.officer = 'open', license(src), officer(src)
     Open[src] = inc.id
@@ -1234,7 +1268,7 @@ AddEventHandler('playerDropped', function() Last911[source] = nil end)
 local POLICE_ONLY = { vehicle = true, owner = true, stats = true, attach = true, writeUp = true }
 local function handler(src, name)
     if type(name) ~= 'string' or not H[name] or (POLICE_ONLY[name] and medic(src)) then return nil end
-    if not name:find('^civ') and name ~= 'charges' and not on_service(src) then return nil end -- (off shift: the portal)
+    if not name:find('^civ') and name ~= 'charges' and name ~= 'locale' and not on_service(src) then return nil end -- (off shift: the portal)
     return H[name]
 end
 
@@ -1290,13 +1324,13 @@ end
 
 function H.popout(src, a)
     local base = base_url(a.endpoint)
-    if not base then return { error = 'The pop-out is not set up on this server (Config.PopoutBaseUrl).' } end
+    if not base then return { error = L('The pop-out is not set up on this server (Config.PopoutBaseUrl).') } end
     local t = LinkOf[src]
     if not t then
         local ok, tok = pcall(function() return exports[RES]:newToken() end)
         if not ok or type(tok) ~= 'string' or #tok < 32 then -- server/token.js isn't loaded: never fall back to weak tokens
             print('[lwk_mdt] pop-out: server/token.js is not loaded. Run "refresh" then "ensure lwk_mdt". (' .. tostring(tok) .. ')')
-            return { error = 'The pop-out is not ready on this server yet. Ask staff to run refresh, then ensure lwk_mdt.' }
+            return { error = L('The pop-out is not ready on this server yet. Ask staff to run refresh, then ensure lwk_mdt.') }
         end
         t = tok
         Links[t], LinkOf[src] = { src = src, license = license(src) }, t
@@ -1337,10 +1371,10 @@ local function web_request(src, name, args)
                 return { ok = true }
             end
         end
-        return { error = 'Unknown button.' }
+        return { error = L('Unknown button.') }
     end
     local h = name ~= 'popout' and handler(src, name)
-    if not h then return { error = 'Unknown request.' } end
+    if not h then return { error = L('Unknown request.') } end
     local r = h(src, args)
     if name == 'init' and r then r.quick, r.status = Config.Quick, Units[src].code end
     return r or {}
@@ -1359,13 +1393,13 @@ SetHttpHandler(function(req, res)
         local link = type(data.t) == 'string' and Links[data.t]
         local src = link and link.src
         if not link or not GetPlayerName(src) or license(src) ~= link.license then
-            return send(res, 403, { error = 'This link has expired. Open the MDT in game and press Pop Out again.', expired = true })
+            return send(res, 403, { error = L('This link has expired. Open the MDT in game and press Pop Out again.'), expired = true })
         end
-        if not Units[src] or not can_use(src) then return send(res, 403, { error = 'Go on shift in game to use the MDT.' }) end
+        if not Units[src] or not can_use(src) then return send(res, 403, { error = L('Go on shift in game to use the MDT.') }) end
         local ok2, r = pcall(web_request, src, type(data.name) == 'string' and data.name or '', type(data.args) == 'table' and data.args or {})
         if not ok2 then
             print(('[lwk_mdt] web %s failed: %s'):format(tostring(data.name), tostring(r)))
-            return send(res, 500, { error = 'Server error.' })
+            return send(res, 500, { error = L('Server error.') })
         end
         send(res, 200, r)
     end)

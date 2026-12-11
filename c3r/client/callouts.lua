@@ -10,9 +10,8 @@ local call = nil   -- the call I'm on: its record, and its blip
 local hidden, last_text = false, nil
 local confirming = false
 
-local REFUSED = { already_on_call = 'You are already on a call.', off_duty = 'You are not on duty.',
-                  no_callout = 'No call available near you right now.', no_tasking = 'No special tasking available right now.',
-                  solo_tasking = "That tasking is another unit's." }
+local REFUSED = { already_on_call = L('You are already on a call.'), off_duty = L('You are not on duty.'),
+                  no_callout = L('No call available near you right now.') }
 
 local function clear_blip()
     if call and call.blip and DoesBlipExist(call.blip) then RemoveBlip(call.blip) end
@@ -35,7 +34,7 @@ local function mark(m)
     SetBlipColour(blip, 5)
     SetBlipScale(blip, 0.85)
     BeginTextCommandSetBlipName('STRING')
-    AddTextComponentSubstringPlayerName(m.label or 'Objective')
+    AddTextComponentSubstringPlayerName(m.label or L('Objective'))
     EndTextCommandSetBlipName(blip)
     m.blip, m.on_entity = blip, DoesEntityExist(ent)
     marks[#marks + 1] = m
@@ -102,7 +101,7 @@ RegisterNetEvent('c3r:callout:board', function(list) board = type(list) == 'tabl
 -- voice/<key>_to_1.ogg + the location's clips; voice/<key>_1.ogg with no location), the details as text. -> said it
 local function announce(r)
     local clip = r.voice and LoadResourceFile('lwk_control_assets', ('nui/voice/%s_1.ogg'):format(r.voice)) and r.voice or 'incoming_call'
-    local alert = r.alert or 'Incoming 911 call' -- (a planned job isn't a 911 call: the callout's `alert`)
+    local alert = r.alert or L('Incoming 911 call') -- (a planned job isn't a 911 call: the callout's `alert`)
     return pcall(function()
         exports.lwk_control:sayCall(clip, vector3(r.coords.x, r.coords.y, r.coords.z), ('%s: %s, %s. Priority %d.'):format(alert, r.name:lower(), r.street, r.priority))
     end)
@@ -121,9 +120,9 @@ RegisterNetEvent('c3r:callout:offer', function(r)
     end
     local said = announce(r)
     if cad_only then
-        Notify(('~b~C~w~3~r~R~s~ New call in the CAD: %s, %s.'):format(r.name, r.street))
+        Notify('~b~C~w~3~r~R~s~ ' .. L('New call in the CAD: %s, %s.'):format(r.name, r.street))
     elseif not said then
-        Notify(('~b~DISPATCH~s~ %s: %s, %s.'):format(r.alert or 'Incoming 911 call', r.name:lower(), r.street))
+        Notify(('~b~DISPATCH~s~ %s: %s, %s.'):format(r.alert or L('Incoming 911 call'), r.name:lower(), r.street))
     end
 end)
 
@@ -149,7 +148,6 @@ end
 RegisterNetEvent('c3r:callout:waypoint', function(id, at) if call and call.id == id then route_to(at) end end)
 
 RegisterNetEvent('c3r:callout:joined', function(r)
-    if r.say and not announce(r) then Notify(('~b~DISPATCH~s~ %s: %s, %s.'):format(r.alert or 'Assigned', r.name:lower(), r.street)) end -- (a tasking handed to me)
     offer = nil
     SendNUIMessage({ type = 'callout', offer = false })
     clear_blip()
@@ -170,7 +168,7 @@ RegisterNetEvent('c3r:callout:card', function(card)
     if not call or card.id ~= call.id then return end
     if card.arrived and not call.wp and call.blip and DoesBlipExist(call.blip) then SetBlipRoute(call.blip, false) end -- (a moved one: route_to)
     local text = card.mine[1] and card.mine[1].text
-    if hidden and text and text ~= last_text then Prompt('callout', 'info', 'New objective', text, 5000) end
+    if hidden and text and text ~= last_text then Prompt('callout', 'info', L('New objective'), text, 5000) end
     if last_text and text and text ~= last_text then SendNUIMessage({ type = 'sfx', name = 'ding' }) end -- (a new objective)
     last_text = text
     set_marks(card)
@@ -190,17 +188,29 @@ RegisterNetEvent('c3r:callout:ended', function(completed, summary)
     close_confirm()
     clear_blip()
     clear_marks()
+    lane, strip = nil, nil
+    OpenCalloutRoad()
     call = nil
     SendNUIMessage({ type = 'callout', card = false })
     if completed then
-        Prompt('callout', 'ok', 'Callout complete', summary or 'Dispatch shows you clear.', 7000)
+        Prompt('callout', 'ok', L('Callout complete'), summary or L('Dispatch shows you clear.'), 7000)
     else
-        Prompt('callout', 'info', 'Off the call', 'You are clear of the call.', 5000)
+        Prompt('callout', 'info', L('Off the call'), L('You are clear of the call.'), 5000)
     end
 end)
 
 RegisterNetEvent('c3r:callout:refused', function(why)
-    Prompt('callout', 'info', 'Unable', REFUSED[why] or tostring(why), 4000)
+    Prompt('callout', 'info', L('Unable'), REFUSED[why] or tostring(why), 4000)
+end)
+
+-- /togglecalls: dispatch answers on lwk_control's radio when it's running, else a prompt.
+RegisterNetEvent('c3r:callout:held', function(held)
+    local text = held and L('Copy, holding your call outs.') or L('Copy, resuming your call outs.')
+    local ok = pcall(function() exports.lwk_control:say({ held and 'callouts_hold' or 'callouts_resume' }, text) end)
+    if not ok then
+        Prompt('callout', 'info', held and L('Call outs on hold') or L('Call outs resumed'),
+               held and L('No new calls until you /togglecalls again.') or L('New calls will come to you again.'), 4000)
+    end
 end)
 
 -- A radio update from the call (the story): dispatch says it.
@@ -219,7 +229,7 @@ RegisterCommand('+c3r_respond', function()
     respond(offer.id)
 end, false)
 RegisterCommand('-c3r_respond', function() end, false)
-RegisterKeyMapping('+c3r_respond', 'Callout: respond (c3r)', 'keyboard', Config.RespondKey or 'Y')
+RegisterKeyMapping('+c3r_respond', L('Callout: respond (c3r)'), 'keyboard', Config.RespondKey or 'Y')
 
 RegisterCommand('respond', function() if not call then respond(nil) end end, false) -- the nearest open call
 
@@ -244,7 +254,7 @@ RegisterCommand('+c3r_objective', function()
     SendNUIMessage({ type = 'callout', hidden = hidden })
 end, false)
 RegisterCommand('-c3r_objective', function() end, false)
-RegisterKeyMapping('+c3r_objective', 'Callout: hide / show the objective (c3r)', 'keyboard', Config.ObjectiveKey or 'BACK')
+RegisterKeyMapping('+c3r_objective', L('Callout: hide / show the objective (c3r)'), 'keyboard', Config.ObjectiveKey or 'BACK')
 
 RegisterCommand('+c3r_leavecall', function()
     -- (X is also the taser's arc and the Stop Stick's let-go: not while either is in hand)
@@ -260,7 +270,7 @@ RegisterCommand('+c3r_leavecall', function()
     SendNUIMessage({ type = 'callout', confirm = true, name = call.name })
 end, false)
 RegisterCommand('-c3r_leavecall', function() end, false)
-RegisterKeyMapping('+c3r_leavecall', 'Callout: decline the offer / leave the call (c3r)', 'keyboard', Config.LeaveCallKey or 'X')
+RegisterKeyMapping('+c3r_leavecall', L('Callout: decline the offer / leave the call (c3r)'), 'keyboard', Config.LeaveCallKey or 'X')
 
 RegisterNUICallback('calloutLeave', function(d, cb)
     cb({})
@@ -369,6 +379,8 @@ end
 -- Into their car (args.net) and off to args.at, with the traffic. The server says when they're there: 'get_out'.
 local DRIVE_STYLE = 786603 -- (the same as a backup unit's: stops for cars)
 local FAST_STYLE = 786468 -- (the same as a fleeing car's: client/stop.lua)
+local STAY_STYLE = 2097283 -- (1 stop for cars + 2 for peds + 128 at lights + 2097152 roads switched off (c:road): no steering
+                           -- round objects or changing lanes, so cones are driven past, not around. drivingStyle docs, UNVERIFIED by eye)
 local function drive(ped, args)
     local veh = NetworkDoesNetworkIdExist(args.net) and NetToVeh(args.net) or 0
     if not DoesEntityExist(veh) then return end
@@ -390,8 +402,9 @@ local function drive(ped, args)
         SetDriverAbility(ped, 1.0)
         SetDriverAggressiveness(ped, 1.0)
     end
-    local speed, style = args.fast and 45.0 or 12.0, args.fast and FAST_STYLE or DRIVE_STYLE
-    if args.at then TaskVehicleDriveToCoordLongrange(ped, veh, args.at.x, args.at.y, args.at.z, speed, style, 4.0)
+    -- (stay: rolling up to a spot to stop at, past cones: at a crawl, so nothing makes them swerve)
+    local speed, style = args.fast and 45.0 or args.stay and 5.0 or 12.0, args.fast and FAST_STYLE or args.stay and STAY_STYLE or DRIVE_STYLE
+    if args.at then TaskVehicleDriveToCoordLongrange(ped, veh, args.at.x, args.at.y, args.at.z, speed, style, args.stay and 1.0 or 4.0) -- (stay: right up to it)
     else TaskVehicleDriveWander(ped, veh, speed, style) end
 end
 
@@ -442,9 +455,68 @@ local function crowd(ped, a)
     TaskWanderInArea(ped, mid.x, mid.y, mid.z, a.r, 2, 8.0) -- (at least 2 m a walk, ~8 s stood between: UNVERIFIED by eye)
 end
 
+-- Back and forth (c:task 'carry'): to args.from, something picked up (args.prop, in their arms), to the back of the car
+-- (args.net), put in. Until they're given anything else, put it down to talk ('put_down'), or this game loses them.
+local Carrying = {} -- [ped] = the current task's token: anything new ends it
+local CARRY_ANIM = { 'anim@heists@box_carry@', 'idle' } -- (as an officer dragging something does: UNVERIFIED anim)
+local PICKUP_ANIM = { 'pickup_object', 'pickup_low' } -- UNVERIFIED anim
+local function carrying(ped, token) return DoesEntityExist(ped) and Carrying[ped] == token and NetworkHasControlOfEntity(ped) end
+local function walk_to(ped, at, token)
+    TaskFollowNavMeshToCoord(ped, at.x, at.y, at.z, 1.0, -1, 0.5, 0, 0.0)
+    local deadline = GetGameTimer() + 20000
+    while carrying(ped, token) and GetGameTimer() < deadline and #(GetEntityCoords(ped) - at) > 1.5 do Wait(250) end
+    return carrying(ped, token)
+end
+local function carry(ped, args)
+    local token = {}
+    Carrying[ped] = token
+    ClearPedTasks(ped)
+    SetCurrentPedWeapon(ped, GetHashKey('WEAPON_UNARMED'), true)
+    local model = args.prop and GetHashKey(args.prop)
+    if model then
+        RequestModel(model)
+        local deadline = GetGameTimer() + 2000
+        while not HasModelLoaded(model) and GetGameTimer() < deadline do Wait(0) end
+        if not HasModelLoaded(model) then model = nil end
+    end
+    local from, obj = vector3(args.from.x, args.from.y, args.from.z), nil
+    while walk_to(ped, from, token) do
+        if with_dict(PICKUP_ANIM[1]) then
+            TaskPlayAnim(ped, PICKUP_ANIM[1], PICKUP_ANIM[2], 8.0, -8.0, 1200, 0, 0.0, false, false, false)
+            Wait(1200)
+        end
+        if not carrying(ped, token) then break end
+        if model then -- (networked: everyone near sees it in their arms)
+            local p = GetEntityCoords(ped)
+            obj = CreateObject(model, p.x, p.y, p.z, true, true, false)
+            AttachEntityToEntity(obj, ped, GetPedBoneIndex(ped, 60309), 0.025, 0.08, 0.255, -145.0, 290.0, 0.0,
+                false, false, false, false, 2, true) -- (left hand, held in front: offsets UNVERIFIED by eye)
+        end
+        if with_dict(CARRY_ANIM[1]) then TaskPlayAnim(ped, CARRY_ANIM[1], CARRY_ANIM[2], 4.0, -4.0, -1, 49, 0.0, false, false, false) end
+        local veh = NetworkDoesNetworkIdExist(args.net) and NetToVeh(args.net) or 0
+        if not DoesEntityExist(veh) then break end
+        local min = GetModelDimensions(GetEntityModel(veh))
+        local ok = walk_to(ped, GetOffsetFromEntityInWorldCoords(veh, 0.0, min.y - 0.8, 0.0), token) -- (just behind it)
+        if obj and DoesEntityExist(obj) then DeleteEntity(obj) end
+        obj = nil
+        if DoesEntityExist(ped) then ClearPedSecondaryTask(ped) end
+        if not ok then break end
+        Wait(600)
+    end
+    -- ponytail: a prop whose ownership moved off this game mid-trip isn't deleted here; the game tidies it when nobody's near
+    if obj and DoesEntityExist(obj) then DeleteEntity(obj) end
+    if DoesEntityExist(ped) then ClearPedSecondaryTask(ped) end
+    if model then SetModelAsNoLongerNeeded(model) end
+    if Carrying[ped] == token then Carrying[ped] = nil end
+end
+
 local SPRAY_UP = 6.0 -- m over the point a 'spray' is aimed at
 local function run(ped, name, args, sc, weapon)
-    if name == 'go' and args then -- (walking there round buildings and cars, not through them)
+    Carrying[ped] = nil -- (whatever comes next, the carrying's over)
+    if name == 'carry' and args then
+        carry(ped, args)
+    elseif name == 'put_down' then -- (an officer's talking to them: the stop has them now)
+    elseif name == 'go' and args then -- (walking there round buildings and cars, not through them)
         SetCurrentPedWeapon(ped, GetHashKey('WEAPON_UNARMED'), true)
         TaskFollowNavMeshToCoord(ped, args.x, args.y, args.z, 1.0, -1, 1.5, 0, type(args) == 'vector4' and args.w or 0.0)
     elseif name == 'flee' then
@@ -475,6 +547,9 @@ local function run(ped, name, args, sc, weapon)
     elseif name == 'die' then
         FreezeEntityPosition(ped, false)
         SetEntityHealth(ped, 0)
+    elseif name == 'halt' then -- (a 'drive' with stay: there, foot on the brake, engine running)
+        local veh = GetVehiclePedIsIn(ped, false)
+        if veh ~= 0 then TaskVehicleTempAction(ped, veh, 1, 10000000) end -- (1: brake, as a pulled-over car holds: client/stop.lua)
     elseif name == 'get_out' then
         local veh = GetVehiclePedIsIn(ped, false)
         if veh ~= 0 then TaskLeaveVehicle(ped, veh, 0) end
@@ -595,7 +670,7 @@ RegisterNetEvent('c3r:callout:apply', function(a)
             SetEntityAsMissionEntity(ped, true, true)
             return SetEntityHealth(ped, 0)
         end
-        if IsPedInAnyVehicle(ped, false) and not (a.task and a.task.name == 'drive') then return end -- (in an ambulance by now)
+        if IsPedInAnyVehicle(ped, false) and not (a.task and (a.task.name == 'drive' or a.task.name == 'halt')) then return end -- (in an ambulance by now)
         SetEntityAsMissionEntity(ped, true, true)
         SetBlockingOfNonTemporaryEvents(ped, true) -- (they do the story, not whatever the street is doing)
         SetPedKeepTask(ped, true)
@@ -663,6 +738,79 @@ local clues, clue_call = {}, nil -- what can be inspected on my call: { { key, l
 local looked = {} -- [clue key] = true: inspected by me (its arrow goes)
 
 RegisterNetEvent('c3r:callout:clues', function(id, list) clue_call, clues = id, type(list) == 'table' and list or {} end)
+
+-- The call's lane (c:lane): an amber stripe on the road where its cars will drive. Its corners are found on the ground
+-- once it's close enough for the ground to be there.
+local lane, strip = nil, nil -- { a, b, back } from the server; { { l, r } ... } corners along it, on the ground
+local LANE_WIDTH, LANE_STEP = 3.0, 3.0
+RegisterNetEvent('c3r:callout:lane', function(id, l)
+    if l and l.a and l.b then lane, strip = { a = l.a, b = l.b, back = l.back or 0.0, id = id }, nil else lane, strip = nil, nil end
+end)
+local function ground(x, y, z)
+    local ok, g = GetGroundZFor_3dCoord(x, y, z + 3.0, false)
+    return ok and math.abs(g - z) < 4.0 and g or z
+end
+local function lay_strip()
+    local a, b = lane.a, lane.b
+    local d = vector3(b.x - a.x, b.y - a.y, 0.0)
+    local len = #d
+    if len < 0.5 then return {} end
+    d = d / len
+    local side = vector3(-d.y, d.x, 0.0) * (LANE_WIDTH / 2)
+    local list, from, to = {}, -3.0, len + lane.back -- (a little past the line too)
+    for s = from, to, LANE_STEP do
+        local t = math.min(1.0, math.max(0.0, s / len))
+        local c = vector3(a.x + d.x * s, a.y + d.y * s, a.z + (b.z - a.z) * t)
+        local l, r = c + side, c - side
+        list[#list + 1] = { vector3(l.x, l.y, ground(l.x, l.y, l.z) + 0.04), vector3(r.x, r.y, ground(r.x, r.y, r.z) + 0.04) }
+    end
+    return list
+end
+-- The call's road closed to AI traffic (c:road), on this game: its nodes switched off. The last three bools of
+-- SET_ROADS_IN_ANGLED_AREA are unnamed in the docs: false, false (off), false (this game only), as lwk_scene's
+-- SetRoadsInArea. UNVERIFIED in game.
+local road = nil -- { a, b, beyond, width } as closed here; box: the area to put back
+function OpenCalloutRoad()
+    if road and road.box then local b = road.box SetRoadsBackToOriginal(b[1], b[2], b[3], b[4], b[5], b[6], false) end
+    road = nil
+end
+RegisterNetEvent('c3r:callout:road', function(id, r)
+    if road and r and road.id == id and road.a == r.a and road.b == r.b then return end -- (the same, sent again)
+    OpenCalloutRoad()
+    if not (r and r.a and r.b) then return end
+    local d = vector3(r.b.x - r.a.x, r.b.y - r.a.y, 0.0)
+    local len = #d
+    if len < 0.5 then return end
+    d = d / len
+    local a = vector3(r.a.x - d.x * r.beyond, r.a.y - d.y * r.beyond, math.min(r.a.z, r.b.z) - 5.0)
+    local b = vector3(r.b.x, r.b.y, math.max(r.a.z, r.b.z) + 5.0)
+    SetRoadsInAngledArea(a.x, a.y, a.z, b.x, b.y, b.z, r.width, false, false, false)
+    local w = r.width / 2 -- (put back: the box round it)
+    road = { id = id, a = r.a, b = r.b, box = { math.min(a.x, b.x) - w, math.min(a.y, b.y) - w, a.z, math.max(a.x, b.x) + w, math.max(a.y, b.y) + w, b.z } }
+end)
+AddEventHandler('onResourceStop', function(res) if res == GetCurrentResourceName() then OpenCalloutRoad() end end)
+
+-- a triangle of the stripe, both windings (a poly only shows from one side)
+local function tri(p, q, r)
+    DrawPoly(p.x, p.y, p.z, q.x, q.y, q.z, r.x, r.y, r.z, 240, 176, 64, 60)
+    DrawPoly(r.x, r.y, r.z, q.x, q.y, q.z, p.x, p.y, p.z, 240, 176, 64, 60)
+end
+CreateThread(function()
+    while true do
+        if lane and call and call.id == lane.id and #(GetEntityCoords(PlayerPedId()) - lane.a) < 150.0 then
+            strip = strip or lay_strip()
+            for i = 1, #strip - 1 do
+                local p, q = strip[i], strip[i + 1]
+                tri(p[1], p[2], q[1]) tri(p[2], q[2], q[1])
+                DrawLine(p[1].x, p[1].y, p[1].z, q[1].x, q[1].y, q[1].z, 240, 176, 64, 200)
+                DrawLine(p[2].x, p[2].y, p[2].z, q[2].x, q[2].y, q[2].z, 240, 176, 64, 200)
+            end
+            Wait(0)
+        else
+            Wait(500)
+        end
+    end
+end)
 
 -- Dragging a clue with drag = true: E picks it up (once it's been looked at), E lets it go, and the server hears where.
 local dragging = nil -- { key, obj }
@@ -788,9 +936,9 @@ CreateThread(function()
     while true do
         local cl = nil
         if call and clues[1] then cl = nearest_clue() end
-        if cl then
+        if cl and not AltHeld() then
             BeginTextCommandDisplayHelp('STRING')
-            AddTextComponentSubstringPlayerName(('~INPUT_CONTEXT~ %s: %s'):format(cl.drag and looked[cl.key] and 'Drag' or 'Inspect', cl.label))
+            AddTextComponentSubstringPlayerName(('~INPUT_CONTEXT~ %s: %s'):format(cl.drag and looked[cl.key] and L('Drag') or L('Inspect'), cl.label))
             EndTextCommandDisplayHelp(0, false, false, -1)
             Wait(0)
         else

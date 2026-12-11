@@ -11,7 +11,7 @@ dependencies { 'oxmysql', 'c3r' }
 
 ui_page 'ui/index.html'
 
-shared_script 'config.lua'
+shared_scripts { 'config.lua', 'locale.lua' } -- (locale.lua: c3r's language)
 
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
@@ -27,4 +27,5 @@ files {
     'sounds/*.ogg',
     'ui/index.html',
     'ui/app.js',
+    'locales/*.json',
 }

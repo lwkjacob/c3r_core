@@ -20,7 +20,8 @@ The shipped callouts are worked examples worth reading:
 - `racing.lua`, with several cars running in different directions and a crowd scattering
 - `crash.lua`, with a road to clear: casualties, tow trucks, the fire department and held traffic
 - `parked.lua`, about a car: its plate, its owner and the tow truck the officer calls
-- `taskings/protect.lua`, `taskings/business.lua` and `taskings/rally.lua`, special taskings (see **Special taskings** below): someone turns up later, a route of places, a crowd
+- `checkpoint.lua`, a job nobody rang in: a checkpoint set up with lwk_scene, and cars that keep coming until it's closed
+- `dumping.lua`, with someone who isn't there until they're called, and a load carried back onto a truck
 - `ems/ems_collapse.lua`, `ems/ems_fall.lua` and `ems/ems_overdose.lua`, medical calls for medics on the Ambulance service (put your own medical calls in `ems/` too)
 
 > **Back up your own callouts.** An update can replace this folder. Keep a copy of your files somewhere else, and put them back after you update.
@@ -53,6 +54,7 @@ Callout({
     weight = 1,                -- how often it comes up, against the other callouts
     service = 'ambulance',     -- optional: a medic's call, offered only to medics. Left out: police.
     enabled = true,            -- false: never offered (still /requestcall-able)
+    max_minutes = 30,          -- optional: its own time limit (left out: Config.Callouts.max_minutes)
     reports = {                -- what the caller said: one is picked, the same pool for every story
         'Caller reports loud music and shouting from a house party.',
         'Neighbour says a party has been going since midnight and someone is screaming.',
@@ -303,12 +305,14 @@ Units can always leave a call with **X** or by clearing with dispatch. The last 
 | `c:who(person)` | Their record on the call: `.facts`, `.cuffed`, `.person` (name, address...). Read it, don't replace it. |
 | `c:name(person)` / `c:plate(vehicle)` / `c:owner(vehicle)` / `c:street()` | Real names, plates, who a car is registered to, the call's street. |
 | `c:moved(vehicle)` | How far a car is from its point, in metres. 0 if it's no longer in the world (`towed` has fired). |
+| `c:in_car(person, vehicle)` | Are they sat in that car (any seat)? false if either isn't in the world. `stolen.lua` is the example. |
 | `c:near(person, m)` / `c:near(nil, m)` | Is any unit within m metres of them, or of the call. |
 | `c:apart(a, b)` | Out of each other's earshot: more than 10 m apart, or either cuffed or in a car. |
 | `c:talking()` / `c:talking(person)` | Is an officer talking to anyone on the call, or to them. |
 | `c:questions(person)` | After giving them a fact from elsewhere: the officer talking to them sees what it opens. |
 | `c:task(person, 'go' \| 'flee' \| 'surrender' \| 'wander' \| 'scene', point?)` | What they do now. `go` walks them to a point. |
-| `c:task(person, 'drive', { car = 'key', to = 'point', fast = true })` | `fast`: flat out, through traffic. With no `to` they just keep going. Into that car (they have the keys: it unlocks) and off to the point, in traffic. They get out there and `parked` fires; if they're not there after 2 minutes they stop where they are. Officers can pull them over on the way, and it's still them. Returns false if it can't happen: the car or point isn't there, or an officer's talking to them. `stalking.lua` is the example. |
+| `c:task(person, 'drive', { car = 'key', to = 'point', fast = true })` | `fast`: flat out, through traffic. With no `to` they just keep going. Into that car (they have the keys: it unlocks) and off to the point, in traffic. They get out there and `parked` fires; if they're not there after 2 minutes they stop where they are. `stay = true`: they pull up there and stay at the wheel, engine running, and `parked` fires then (`checkpoint.lua` queues cars this way). Officers can pull them over on the way, and it's still them. Returns false if it can't happen: the car or point isn't there, or an officer's talking to them. `stalking.lua` is the example. |
+| `c:task(person, 'carry', { from = 'point', to = 'car key', prop = 'model' })` | Back and forth: they walk to the point, pick something up (`prop`, in their arms) and carry it to the back of that car, until they're given anything else. Talking to them, they put it down; when the talking's over they go back to it. Returns false if the point or the car isn't there. `dumping.lua` is the example. |
 | `c:task(person, 'brawl', other)` | Fists, on another person on the call (give both the task, from `build` on). Nobody can talk to them until `surrender`; pressing E or the PA fires `hail`, and a taser fires `stunned`. `bar.lua` is the example. |
 | `c:fare(person)` | They're waiting for a ride: a taxi called to the scene takes them, and `service` fires with `taxi`. |
 | `c:task(person, 'aim', other)` | Their `weapon` out, pointed at another person on the call. Use it from `build` on. |
@@ -318,19 +322,22 @@ Units can always leave a call with **X** or by clearing with dispatch. The last 
 | `c:bang('WEAPON_PISTOL', 'point', shots?)` | A real shot straight up from that point, sound and all, on the nearest unit's game. `WEAPON_FIREWORK` for a firework. Nobody's hurt. |
 | `c:clear(clue, keep?)` | The clue's dealt with: its prop goes (stays, with `keep`), and it can't be inspected, dragged or burst tyres any more. |
 | `c:held()` | Is anyone holding traffic at the call ("hold traffic" on the radio)? `nil` if `lwk_control` isn't running. |
+| `c:lane(a, b, back?)` | An amber stripe drawn on the road for every unit on the call, from point a to point b and `back` metres on past b: where the call's cars will drive, so nobody puts anything in their way. `c:lane(nil)` takes it away. `checkpoint.lua` is the example. |
+| `c:road(a, b, beyond?)` | The road from point a to point b (and `beyond` metres on past a) closed to AI traffic on every unit's game: no traffic comes onto it, and AI cars already on it, out of every player's sight, are taken away. The call's own `drive` with `stay` still uses it. `c:road(nil)` opens it. `checkpoint.lua` is the example. |
+| `c:scene(m?, point?)` | How many lwk_scene cones, flares, barriers and posts stand within m metres (20) of a point (the call's spot). `nil` if `lwk_scene` isn't running. `checkpoint.lua` is the example. |
 | `c:remove(person, car?)` | Gone from the world, with their car: got clean away. `gone` fires. |
 | `c:file(person)` | Their record on the call's MDT incident now, before anyone's met them. Use it from `build` on. |
 | `c:warrant(person, text)` | A warrant on their record, or cleared with `nil`. An active warrant stands: a second doesn't replace it. |
 | `c:die(person)` | They die now: someone down whose time has run out. CPR and paramedics can still bring them back. |
-| `c:collapse(person, vitals?)` | They drop where they stand, as if `injured`: first aid, paramedics and `aid`. Ends any conversation with them. |
+| `c:collapse(person, vitals?, conditions?)` | They drop where they stand, as if `injured`: first aid, paramedics and `aid`. Ends any conversation with them. `conditions` (as the person option, such as `{ 'hypoglycemia' }`): what a player medic finds and treats. `intox.lua` is the example. |
 | `c:task(person, 'shoot', point?)` | They fight every player near. With no `weapon`, with their fists. If an officer is talking to them, the talking ends. With a point (a window, a doorway), they go there and hold it, using cover. Without one, they come after the officer. They fire at up to about 40 m, so start it from no further than that. Nobody can talk to them until `surrender`, which your call must do: see `dangerous()` in `armed.lua`. |
 | `c:hangup(person)` | The talking's over: any officer talking to them is cut off, and a task given while they were talking goes through. |
 | `c:health(person)` | Their health: 200 is unhurt, 100 or less is dead. |
 | `c:bring(key)` | Someone or a car made with `later = true`: into the world now (made once a unit's within 300 m of their point). |
-| `c:crowd(key, spec)` | Walkers in an area who come and go: `{ at = point (the middle), radius = 20, count = 30 (at most 40), entries = { points } (newcomers walk in from one), stay = { 60, 240 } (s each stays), near = 120 (m: made once a unit's this close) }`. Each is an ordinary passer-by: E talks to them as anyone in the street, and once stopped they're not the crowd's any more. `taskings/rally.lua` is the example. |
+| `c:crowd(key, spec)` | Walkers in an area who come and go: `{ at = point (the middle), radius = 20, count = 30 (at most 40), entries = { points } (newcomers walk in from one), stay = { 60, 240 } (s each stays), near = 120 (m: made once a unit's this close) }`. Each is an ordinary passer-by: E talks to them as anyone in the street, and once stopped they're not the crowd's any more. |
 | `c:scatter(key)` | The crowd runs, and nobody new comes. |
 | `c:distance(key, point)` | How far someone or a car is from one of the location's points, in metres (nil if they're not in the world). |
-| `c:waypoint(point)` | The call's waypoint (the map marker and GPS route of every unit on it) moves to that point: on a route of places, the next one. `nil`: back to the call's own spot. `taskings/business.lua` is the example. |
+| `c:waypoint(point)` | The call's waypoint (the map marker and GPS route of every unit on it) moves to that point: on a route of places, the next one. `nil`: back to the call's own spot. |
 | `c:point(name)` | One of the location's points (a vector4), or nil if this location hasn't got it. |
 | `c:street(point?)` | The call's street, or the street that point is on. |
 | `c:label(point)` | A name written into the location by hand: `names = { shop1 = "Rob's Liquor" }` beside `points`. A `/c3rplace` over that location replaces it. |
@@ -340,28 +347,6 @@ Units can always leave a call with **X** or by clearing with dispatch. The last 
 | `c:note(text)` | A line on every unit's MDT incident. |
 | `c:set(k, v)` / `c:get(k)` | The call's own memory. |
 | `c:finish(summary)` | Done: completed, with the summary on the MDT. |
-
-## Special taskings
-
-A special tasking is a longer, planned job (a protection detail, event security, a round of business checks): a callout with `tasking` set.
-
-```lua
-Callout({
-    id = 'protect', name = 'Protection detail',
-    tasking = 'protection', -- its kind: what the radio asks for
-    joinable = false,       -- true: once someone's on it, other units are asked ("Units needed")
-    max_minutes = 40,       -- its own time limit (40 for a tasking unless it says)
-    alert = 'Special tasking',
-    ...
-})
-```
-
-- Dispatch never puts one out. An officer asks on the radio ("requesting a special tasking", or by kind: "protection detail", "event security", "business check"), or types `/requesttasking [kind or file] [story]`. It's theirs at once, and dispatch says the callout's `voice` line as it hands it over.
-- Without `joinable`, nobody else can join it, from the offer or the MDT.
-- On one, the officer is busy: no callout offers, as on any call. Taskings don't count towards `max_open`.
-- Leaving early puts "Stood down early from the …" on that unit's MDT.
-- The tasking ends itself: the shipped ones stand the unit down at about 20 minutes (`taskings/protect.lua`, `taskings/rally.lua`) or when the route's done (`taskings/business.lua`).
-- Put your own in `callouts/taskings/` too, so they're easy to tell from ordinary calls.
 
 ## Testing
 

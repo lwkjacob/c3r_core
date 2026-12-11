@@ -100,11 +100,11 @@ end
 
 local function bring_truck()
     local m = load_model(E.vehicle) or load_model('ambulance') -- (an add-on vehicle this server doesn't have: the game's own)
-    if not m then return Notify('~b~C~w~3~r~R~s~ No ambulance available.') end
+    if not m then return Notify('~b~C~w~3~r~R~s~ ' .. L('No ambulance available.')) end
     local at, h = truck_spot()
     truck = CreateVehicle(m, at.x, at.y, at.z + 0.5, h, true, false)
     SetModelAsNoLongerNeeded(m)
-    if truck == 0 then truck = nil return Notify('~b~C~w~3~r~R~s~ No ambulance available.') end
+    if truck == 0 then truck = nil return Notify('~b~C~w~3~r~R~s~ ' .. L('No ambulance available.')) end
     brought = true
     SetEntityAsMissionEntity(truck, true, true)
     SetNetworkIdCanMigrate(NetworkGetNetworkIdFromEntity(truck), false)
@@ -239,7 +239,7 @@ local function take_stretcher()
     back_doors(true)
     stretcher = make_prop(E.stretcher)
     if not stretcher then
-        Prompt('ems', 'alert', 'No stretcher', "None of Config.Ems.stretcher's models are in this server's game build.", 7000)
+        Prompt('ems', 'alert', L('No stretcher'), L("None of Config.Ems.stretcher's models are in this server's game build."), 7000)
         return false
     end
     -- sized from the model, so any stretcher stands on the ground, in front of them, the long way
@@ -356,7 +356,7 @@ local function load_patient()
     lying, aboard = nil, t
     put_stretcher_away()
     route_to_hospital()
-    Prompt('ems', 'ok', 'Patient loaded', hospital and ('Take them to %s. It is on your map.'):format(hospital.name) or 'Take them to hospital.', 7000)
+    Prompt('ems', 'ok', L('Patient loaded'), hospital and L('Take them to %s. It is on your map.'):format(hospital.name) or L('Take them to hospital.'), 7000)
 end
 
 -- Ride in the back with them: the partner takes the wheel to the hospital, lights on.
@@ -371,7 +371,7 @@ local function ride_back()
     SetPedIntoVehicle(partner, truck, -1)
     SetVehicleSiren(truck, true)
     if hospital then TaskVehicleDriveToCoordLongrange(partner, truck, hospital.x, hospital.y, hospital.z, 25.0, DRIVE, 15.0) end
-    Prompt('ems', 'info', 'Your partner drives', ('Press %s to treat them on the way.'):format(KeyName('+c3r_interact', 'E')), 7000)
+    Prompt('ems', 'info', L('Your partner drives'), L('Press %s to treat them on the way.'):format(KeyName('+c3r_interact', 'E')), 7000)
 end
 
 -- Back to how a shift starts: the partner up front, no lights, the patient no longer held.
@@ -396,12 +396,12 @@ CreateThread(function()
                 local seat = back_seat()
                 if seat then SetPedIntoVehicle(partner, truck, seat) end -- (no seat in the back: they watch from the front)
                 TriggerServerEvent('c3r:ems:hold', aboard.net, true)
-                Prompt('ems', 'info', 'Your partner', "I've got them. Drive.", 6000)
+                Prompt('ems', 'info', L('Your partner'), L("I've got them. Drive."), 6000)
             elseif ride == 'back' and hospital and #(GetEntityCoords(truck) - door(hospital)) < E.hospital_radius
                 and GetEntitySpeed(truck) < 1.0 then
                 ride = 'there'
                 SetVehicleSiren(truck, false)
-                Prompt('ems', 'ok', 'Your partner', ("We're here. Get out and unload them at the back."), 7000)
+                Prompt('ems', 'ok', L('Your partner'), L("We're here. Get out and unload them at the back."), 7000)
             end
         end
     end
@@ -415,7 +415,7 @@ local function unload_patient()
     Wait(100)
     lie_on_stretcher(t.ped)
     lying, aboard = t, nil
-    Prompt('ems', 'info', hospital.name, 'Push them to the door.', 5000)
+    Prompt('ems', 'info', hospital.name, L('Push them to the door.'), 5000)
 end
 
 local function hand_over()
@@ -424,8 +424,8 @@ end
 
 RegisterNetEvent('c3r:ems:handover', function(r)
     local t = lying
-    Prompt('ems', 'ok', 'Handed over', ('%s. %d treated, %d min from first touch to the door. %s'):format(
-        hospital and hospital.name or 'Hospital', r.treated, r.minutes, r.grade), 10000)
+    Prompt('ems', 'ok', L('Handed over'), L('%s. %d treated, %d min from first touch to the door. %s'):format(
+        hospital and hospital.name or L('Hospital'), r.treated, r.minutes, r.grade), 10000)
     clear_hospital()
     if not t then return end
     Stable[t.net] = nil
@@ -454,17 +454,17 @@ local function action()
     if scr or opening or not on_ems() then return nil end
     if IsPedInAnyVehicle(me, false) then
         if aboard and (ride == 'back' or ride == 'there') and GetVehiclePedIsIn(me, false) == truck then
-            return { 'Treat the patient', function() EmsTreat(aboard.ped) end }
+            return { L('Treat the patient'), function() EmsTreat(aboard.ped) end }
         end
         return nil
     end
     if stretcher then
         if lying then
-            if hospital and #(GetEntityCoords(me) - door(hospital)) < 3.5 then return { 'Hand over the patient', hand_over } end
+            if hospital and #(GetEntityCoords(me) - door(hospital)) < 3.5 then return { L('Hand over the patient'), hand_over } end
             return nil
         end
         local t = stable_near()
-        if t then return { 'Lift onto the stretcher', function() lift(t) end } end
+        if t then return { L('Lift onto the stretcher'), function() lift(t) end } end
     end
     return nil
 end
@@ -483,19 +483,19 @@ function EmsWheel()
     local function add(arg, label, icon, off) list[#list + 1] = { action = 'ems', arg = arg, label = label, icon = icon, off = off } end
     if stretcher then
         if lying then
-            if not hospital then add('load', 'Load the patient', 'in') end
+            if not hospital then add('load', L('Load the patient'), 'in') end
         else
-            add('stretcher_away', 'Put the stretcher back', 'in')
+            add('stretcher_away', L('Put the stretcher back'), 'in')
         end
     elseif aboard then
         if hospital and #(GetEntityCoords(truck) - door(hospital)) < E.hospital_radius and GetEntitySpeed(truck) < 1.0 then
-            add('unload', 'Unload the patient', 'out')
+            add('unload', L('Unload the patient'), 'out')
         elseif ride ~= 'drive' and back_seat() then
-            add('ride', 'Ride in the back with them', 'medic')
+            add('ride', L('Ride in the back with them'), 'medic')
         end
     else
-        if bag_out then add('bag_away', 'Put the bag back and restock', 'medic') else add('bag', 'Medical bag', 'medic') end
-        add('stretcher', 'Stretcher', 'in', not next(Stable) and 'Nobody ready to move' or nil)
+        if bag_out then add('bag_away', L('Put the bag back and restock'), 'medic') else add('bag', L('Medical bag'), 'medic') end
+        add('stretcher', L('Stretcher'), 'in', not next(Stable) and L('Nobody ready to move') or nil)
     end
     return list[1] and list or nil
 end
@@ -519,12 +519,13 @@ end
 CreateThread(function()
     local shown
     while true do
-        local a = on_ems() and action() or nil
-        local label = a and a[1] or (on_ems() and EmsWheel() and 'Your vehicle') or nil
+        local ems = on_ems() and not AltHeld()
+        local a = ems and action() or nil
+        local label = a and a[1] or (ems and EmsWheel() and L('Your vehicle')) or nil
         if label ~= shown then
             shown = label
-            if a then Prompt('ems_e', 'info', label, ('Press %s.'):format(KeyName('+c3r_interact', 'E')))
-            elseif label then Prompt('ems_e', 'info', label, ('Press %s for the bag, the stretcher and the patient.'):format(KeyName('+c3r_radial', 'G')))
+            if a then Prompt('ems_e', 'info', label, L('Press %s.'):format(KeyName('+c3r_interact', 'E')))
+            elseif label then Prompt('ems_e', 'info', label, L('Press %s for the bag, the stretcher and the patient.'):format(KeyName('+c3r_radial', 'G')))
             else ClearPrompt('ems_e') end
         end
         Wait(300)
@@ -564,9 +565,9 @@ end)
 -- ─── the treatment screen ─────────────────────────────────────────────────────
 
 local PARTS = {
-    { 'head', 'Head', 31086 }, { 'neck', 'Neck', 39317 }, { 'thorax', 'Thorax', 24817 }, { 'abdomen', 'Abdomen', 23553 },
-    { 'larm', 'Left Arm', 61163 }, { 'rarm', 'Right Arm', 28252 }, { 'lhand', 'Left Hand', 18905 }, { 'rhand', 'Right Hand', 57005 },
-    { 'lleg', 'Left Leg', 63931 }, { 'rleg', 'Right Leg', 36864 }, { 'lfoot', 'Left Foot', 14201 }, { 'rfoot', 'Right Foot', 52301 },
+    { 'head', L('Head'), 31086 }, { 'neck', L('Neck'), 39317 }, { 'thorax', L('Thorax'), 24817 }, { 'abdomen', L('Abdomen'), 23553 },
+    { 'larm', L('Left Arm'), 61163 }, { 'rarm', L('Right Arm'), 28252 }, { 'lhand', L('Left Hand'), 18905 }, { 'rhand', L('Right Hand'), 57005 },
+    { 'lleg', L('Left Leg'), 63931 }, { 'rleg', L('Right Leg'), 36864 }, { 'lfoot', L('Left Foot'), 14201 }, { 'rfoot', L('Right Foot'), 52301 },
 }
 local HIT = { [58271] = 'lleg', [51826] = 'rleg', [45509] = 'larm', [40269] = 'rarm', [11816] = 'abdomen', [24816] = 'abdomen', [24818] = 'thorax' }
 for _, p in ipairs(PARTS) do HIT[p[3]] = p[1] end
@@ -700,7 +701,7 @@ function EmsTreat(ped)
     if scr or opening then return end
     local inside = aboard ~= nil and aboard.ped == ped -- (on the cot in the back: the kit's all there)
     if have_truck() and not bag_out and not inside then
-        return Prompt('ems', 'info', 'No bag', ('Press %s at your vehicle for your medical bag.'):format(KeyName('+c3r_radial', 'G')), 5000)
+        return Prompt('ems', 'info', L('No bag'), L('Press %s at your vehicle for your medical bag.'):format(KeyName('+c3r_radial', 'G')), 5000)
     end
     opening = true
     CreateThread(function()
@@ -807,7 +808,7 @@ RegisterNUICallback('emsPronounce', function(_, cb)
     if not scr then return end
     TriggerServerEvent('c3r:ems:pronounce', scr.net)
     Stable[scr.net] = nil
-    Prompt('ems', 'info', 'Pronounced', 'The coroner can take them.', 6000)
+    Prompt('ems', 'info', L('Pronounced'), L('The coroner can take them.'), 6000)
     close_screen()
 end)
 
@@ -831,12 +832,12 @@ RegisterNetEvent('c3r:ems:offer', function(o)
     ask = { id = o.id, at = vector3(o.at.x, o.at.y, o.at.z), from = o.from, until_t = GetGameTimer() + o.ms }
     local police = o.want == 'police' -- (a medic asking an officer for help on scene)
     local street = GetStreetNameFromHashKey((GetStreetNameAtCoord(ask.at.x, ask.at.y, ask.at.z)))
-    SendNUIMessage({ type = 'callout', offer = { name = police and 'Police assistance requested' or 'Ambulance requested', street = street,
+    SendNUIMessage({ type = 'callout', offer = { name = police and L('Police assistance requested') or L('Ambulance requested'), street = street,
         distance = #(GetEntityCoords(PlayerPedId()) - ask.at),
-        report = police and ('Paramedic %s needs police at their scene.'):format(o.from) or ('%s needs an ambulance at their scene.'):format(o.from),
+        report = police and L('Paramedic %s needs police at their scene.'):format(o.from) or L('%s needs an ambulance at their scene.'):format(o.from),
         priority = 1, key = KeyName('+c3r_respond', 'Y'), decline = KeyName('+c3r_leavecall', 'X'), ms = o.ms } })
-    local text = police and ('All units, paramedics request police assistance on %s.'):format(street)
-        or ('Medic units, %s requests an ambulance on %s.'):format(o.from, street)
+    local text = police and L('All units, paramedics request police assistance on %s.'):format(street)
+        or L('Medic units, %s requests an ambulance on %s.'):format(o.from, street)
     local said = pcall(function() exports.lwk_control:sayCall(police and 'police_request' or 'ems_request', ask.at, text) end)
     if not said then Notify('~b~DISPATCH~s~ ' .. text) end
 end)
@@ -849,12 +850,12 @@ RegisterNetEvent('c3r:ems:assigned', function(j, why)
         SetBlipColour(job.blip, 1)
         SetBlipRoute(job.blip, true)
         BeginTextCommandSetBlipName('STRING')
-        AddTextComponentSubstringPlayerName(j.want == 'police' and 'Medic needs police' or 'Ambulance request')
+        AddTextComponentSubstringPlayerName(j.want == 'police' and L('Medic needs police') or L('Ambulance request'))
         EndTextCommandSetBlipName(job.blip)
-        return Prompt('ems', 'ok', 'Responding', ('To %s. It is on your map.'):format(j.from), 6000)
+        return Prompt('ems', 'ok', L('Responding'), L('To %s. It is on your map.'):format(j.from), 6000)
     end
-    if why == 'cancelled' then Prompt('ems', 'info', 'Stood down', 'They no longer need you.', 6000)
-    elseif why == 'arrived' then Prompt('ems', 'ok', 'On scene', 'Find the patient.', 5000) end
+    if why == 'cancelled' then Prompt('ems', 'info', L('Stood down'), L('They no longer need you.'), 6000)
+    elseif why == 'arrived' then Prompt('ems', 'ok', L('On scene'), L('Find the patient.'), 5000) end
 end)
 
 -- client/callouts.lua's Y: take the request on the card. -> true when there was one
@@ -876,7 +877,7 @@ function EmsDecline()
     if not job then return false end
     clear_job()
     TriggerServerEvent('c3r:ems:drop')
-    Prompt('ems', 'info', 'Request dropped', 'An AI unit goes instead.', 5000)
+    Prompt('ems', 'info', L('Request dropped'), L('An AI unit goes instead.'), 5000)
     return true
 end
 
@@ -912,7 +913,7 @@ AddStateBagChangeHandler('c3rService', ('player:%d'):format(GetPlayerServerId(Pl
                 bring_truck()
                 bring_partner()
             else
-                Prompt('ems', 'info', 'On shift', 'Get in any vehicle and drive it: it is your ambulance for the shift.', 8000)
+                Prompt('ems', 'info', L('On shift'), L('Get in any vehicle and drive it: it is your ambulance for the shift.'), 8000)
             end
         elseif truck or was or partner then
             end_of_shift()

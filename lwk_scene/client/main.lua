@@ -500,11 +500,14 @@ local function busy_e(ped)
     return false
 end
 
+-- Left Alt held: a target script's eye is up, so our E prompt and E stand aside.
+local function alt() return IsControlPressed(0, 19) or IsDisabledControlPressed(0, 19) end
+
 CreateThread(function()
     while true do
         local ped = PlayerPedId()
         local n
-        if patrol() and not placing and not IsPedInAnyVehicle(ped, false) and next(Items) and not busy_e(ped) then
+        if patrol() and not placing and not alt() and not IsPedInAnyVehicle(ped, false) and next(Items) and not busy_e(ped) then
             local pos, best = GetEntityCoords(ped), Config.PickupReach
             for id, it in pairs(Items) do
                 local d = Scene.itemDist(it, pos)
@@ -524,7 +527,7 @@ end)
 
 RegisterCommand('+lwk_scene_pickup', function()
     local id = near
-    if not id or not Items[id] or IsNuiFocused() then return end
+    if not id or not Items[id] or IsNuiFocused() or alt() then return end
     anim()
     TriggerServerEvent('lwk_scene:pickup', id)
 end, false)

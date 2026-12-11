@@ -47,46 +47,46 @@ local function felony_items(s)
     if not s.felony then
         local anyone_out = false
         for _, o in pairs(s.occ) do anyone_out = anyone_out or (o.out and not o.cuffed) end
-        return { { action = 'felony', label = 'Felony stop', icon = 'siren', off = anyone_out and 'Someone is out' or nil } }
+        return { { action = 'felony', label = L('Felony stop'), icon = 'siren', off = anyone_out and L('Someone is out') or nil } }
     end
     local list = {}
     for _, st in ipairs(FelonySteps(s)) do
         list[#list + 1] = { action = st.action, arg = st.o.net, label = st.label,
                             icon = st.action == 'fel_out' and 'out' or st.action == 'fel_back' and 'walk' or 'handsup' }
     end
-    list[#list + 1] = { action = 'pa_hands_up', label = 'Everyone: hands up', icon = 'handsup' }
+    list[#list + 1] = { action = 'pa_hands_up', label = L('Everyone: hands up'), icon = 'handsup' }
     return list
 end
 
 -- Units dispatch can send (client/backup.lua), as wheel options.
 local SERVICES = {
-    { 'police', 'Prisoner transport', 'cuffs' }, { 'ambulance', 'Ambulance', 'medic' },
-    { 'tow', 'Tow truck', 'tow' }, { 'fire', 'Fire department', 'flame' }, { 'coroner', 'Coroner', 'file' },
-    { 'mechanic', 'Mechanic', 'wrench' }, { 'roadservice', 'Road service', 'wrench' },
-    { 'animalrescue', 'Animal control', 'paw' }, { 'taxi', 'Taxi', 'car' }, { 'dot', 'DOT crew', 'wrench' },
+    { 'police', L('Prisoner transport'), 'cuffs' }, { 'ambulance', L('Ambulance'), 'medic' },
+    { 'tow', L('Tow truck'), 'tow' }, { 'fire', L('Fire department'), 'flame' }, { 'coroner', L('Coroner'), 'file' },
+    { 'mechanic', L('Mechanic'), 'wrench' }, { 'roadservice', L('Road service'), 'wrench' },
+    { 'animalrescue', L('Animal control'), 'paw' }, { 'taxi', L('Taxi'), 'car' }, { 'dot', L('DOT crew'), 'wrench' },
 }
 -- A medic's: police (a free player officer: there's no AI patrol unit), and the services a scene might need.
 local MEDIC_SERVICES = {
-    { 'police', 'Police assistance', 'siren' }, { 'fire', 'Fire department', 'flame' }, { 'coroner', 'Coroner', 'file' },
-    { 'mechanic', 'Mechanic', 'wrench' }, { 'dot', 'DOT crew', 'wrench' },
+    { 'police', L('Police assistance'), 'siren' }, { 'fire', L('Fire department'), 'flame' }, { 'coroner', L('Coroner'), 'file' },
+    { 'mechanic', L('Mechanic'), 'wrench' }, { 'dot', L('DOT crew'), 'wrench' },
 }
 local function services() return OnPatrol() and SERVICES or MEDIC_SERVICES end
 -- In a chase, only the helicopter (the AI pursuit cars weren't up to it).
-local CHASE = { { 'air', 'Air support', 'heli' }, { 'cancel_pursuit', 'Cancel backup', 'radio' } }
+local CHASE = { { 'air', L('Air support'), 'heli' }, { 'cancel_pursuit', L('Cancel backup'), 'radio' } }
 -- A unit already on its way is called off from the same place ("Cancel ..."), the tow truck too (until it has the car).
 local function backup_items(list, skip)
     local out = {}
     for _, b in ipairs(list) do
         if b[1] ~= skip then
             local on = BackupActive(b[1])
-            out[#out + 1] = on and { action = 'backup', arg = 'cancel:' .. b[1], label = 'Cancel ' .. b[2]:lower(), icon = b[3] }
+            out[#out + 1] = on and { action = 'backup', arg = 'cancel:' .. b[1], label = L('Cancel %s'):format(b[2]:lower()), icon = b[3] }
                 or { action = 'backup', arg = b[1], label = b[2], icon = b[3] }
         end
     end
     return out
 end
 
-local BACKUP = { label = 'Backup', icon = 'radio', to = 'backup' }
+local BACKUP = { label = L('Backup'), icon = 'radio', to = 'backup' }
 
 -- Add-ons' slices of the wheel (lwk_scene's Scene ▸, lwk_k9's K9 ▸): { label, icon, desc, off (why it's greyed),
 -- order (lower first, default 50), root = level id, levels = { [id] = { title, items } } }.
@@ -132,9 +132,9 @@ end)
 local function car_items(t, s)
     local towed = t.stop and s.towed
     local list = {
-        { action = 'search_car', label = 'Search vehicle', icon = 'search' },
-        { action = 'tow', label = 'Request tow', icon = 'tow', off = towed and 'On its way' or nil },
-        { action = 'run_plate', label = 'Run plate', icon = 'plate' },
+        { action = 'search_car', label = L('Search vehicle'), icon = 'search' },
+        { action = 'tow', label = L('Request tow'), icon = 'tow', off = towed and L('On its way') or nil },
+        { action = 'run_plate', label = L('Run plate'), icon = 'plate' },
     }
     if t.stop and s.felony then return list end
     local inside, outside = {}, {}
@@ -146,9 +146,9 @@ local function car_items(t, s)
             if p ~= 0 and not IsPedAPlayer(p) then inside[#inside + 1] = p end
         end
     end
-    list[#list + 1] = { action = 'all_out', label = 'Everyone out', icon = 'out', off = #inside == 0 and 'Nobody inside' or nil }
-    list[#list + 1] = { action = 'all_in', label = 'Everyone back in', icon = 'in',
-                        off = towed and 'Being towed' or #outside == 0 and 'Nobody out' or nil }
+    list[#list + 1] = { action = 'all_out', label = L('Everyone out'), icon = 'out', off = #inside == 0 and L('Nobody inside') or nil }
+    list[#list + 1] = { action = 'all_in', label = L('Everyone back in'), icon = 'in',
+                        off = towed and L('Being towed') or #outside == 0 and L('Nobody out') or nil }
     return list
 end
 
@@ -157,15 +157,15 @@ local function build(t)
     local s, lv, list = Stop, {}, {}
     local ems = not OnPatrol() and EmsWheel and EmsWheel() -- (a medic at their vehicle: client/ems.lua)
     if ems then
-        list[1] = { label = 'Medical', icon = 'medic', to = 'medical' }
-        lv.medical = { title = 'Medical', items = ems }
+        list[1] = { label = L('Medical'), icon = 'medic', to = 'medical' }
+        lv.medical = { title = L('Medical'), items = ems }
     end
     local car = OnPatrol() and t.veh and not t.backup and not t.far
     if OnPatrol() and t.stop and (t.far or (not s.foot and not s.empty)) then -- a stop's car: its felony stop
         local fel = felony_items(s)
         if s.felony or t.far then
-            list[#list + 1] = { label = 'Felony stop', icon = 'siren', to = 'felony' }
-            lv.felony = { title = 'Felony stop', items = fel }
+            list[#list + 1] = { label = L('Felony stop'), icon = 'siren', to = 'felony' }
+            lv.felony = { title = L('Felony stop'), items = fel }
         else -- (not begun, at the car: its one option goes with the car's)
             car = { fel[1] }
         end
@@ -173,17 +173,17 @@ local function build(t)
     if car then
         local items = type(car) == 'table' and car or {}
         for _, it in ipairs(car_items(t, s)) do items[#items + 1] = it end
-        list[#list + 1] = { label = 'Vehicle', icon = 'car', to = 'vehicle' }
-        lv.vehicle = { title = 'Vehicle', items = items }
+        list[#list + 1] = { label = L('Vehicle'), icon = 'car', to = 'vehicle' }
+        lv.vehicle = { title = L('Vehicle'), items = items }
     end
     -- Backup ▸: every unit (but the tow, when Vehicle ▸ has it); in a chase, only the helicopter.
     local chase = ChaseOn() and OnPatrol()
     list[#list + 1] = BACKUP
-    lv.backup = { title = 'Backup', items = chase and backup_items(CHASE) or backup_items(services(), car and 'tow' or nil) }
+    lv.backup = { title = L('Backup'), items = chase and backup_items(CHASE) or backup_items(services(), car and 'tow' or nil) }
     if OnPatrol() and PartnerWheel then -- (the officer's AI partner: client/partner.lua)
         local items, more = PartnerWheel()
-        list[#list + 1] = { label = 'Partner', icon = 'people', to = 'partner' }
-        lv.partner = { title = 'Partner', items = items }
+        list[#list + 1] = { label = L('Partner'), icon = 'people', to = 'partner' }
+        lv.partner = { title = L('Partner'), items = items }
         for k, v in pairs(more) do lv[k] = v end
     end
     if OnPatrol() then slice_roots(list) end -- (an officer's add-ons: Scene ▸, K9 ▸)
@@ -236,10 +236,10 @@ RegisterCommand('+c3r_radial', function()
     local plate = (t.veh and GetVehicleNumberPlateText(t.veh) or ''):match('^%s*(.-)%s*$') -- which car this is, in the middle of the wheel
     local list, lv = build(t)
     SendNUIMessage({ type = 'radial', open = true, kind = 'vehicle', hold = false, items = list, key = KeyName('+c3r_radial', 'G'),
-                     title = t.backup and 'Dispatch' or plate ~= '' and plate or nil, levels = lv })
+                     title = t.backup and L('Dispatch') or plate ~= '' and plate or nil, levels = lv })
 end, false)
 RegisterCommand('-c3r_radial', function() end, false)
-RegisterKeyMapping('+c3r_radial', 'Vehicle radial menu (c3r)', 'keyboard', Config.RadialKey)
+RegisterKeyMapping('+c3r_radial', L('Vehicle radial menu (c3r)'), 'keyboard', Config.RadialKey)
 
 -- The PA by hand (client/pa.lua): orders for whoever the officer has their gun on, clicked like the E wheel.
 function OpenPaWheel(ped, list)

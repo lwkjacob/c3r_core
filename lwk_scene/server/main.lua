@@ -114,6 +114,18 @@ end)
 
 RegisterNetEvent('lwk_scene:sync', function() TriggerClientEvent('lwk_scene:all', source, Items) end)
 
+-- How many cones, flares, barriers and posts stand within r metres of a spot (flat distance): c3r's c:scene, for a call
+-- the officer sets up (a checkpoint). Read-only.
+exports('count', function(spot, r)
+    spot, r = point(spot), num(r)
+    if not (spot and r) then return 0 end
+    local n = 0
+    for _, it in pairs(Items) do
+        if it.kind == 'prop' and Scene.dist2d(it.pos, spot) <= r and math.abs(it.pos.z - spot.z) < 8.0 then n = n + 1 end
+    end
+    return n
+end)
+
 AddEventHandler('c3r:duty', function(src, on) if not on then clear(src) end end)
 AddEventHandler('playerDropped', function() clear(source) budget[source] = nil end)
 -- c3r restarting puts everyone off duty without c3r:duty: their things go too

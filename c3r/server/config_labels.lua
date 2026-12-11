@@ -35,6 +35,7 @@ local MODEL = 'A model name, from docs.fivem.net/docs/game-references.'
 local ANIMS = { rottweiler = 'Rottweiler', shepherd = 'Shepherd', retriever = 'Retriever and husky', small = 'Small dogs', cat = 'Cat' }
 local WHERE = { driver = 'Driver door', passenger = 'Front passenger door', rear_left = 'Rear left door', rear_right = 'Rear right door',
                 trunk = 'Trunk', person = 'On the person' }
+local EVIDENCE = { casing = 'Casings', shell = 'Shotgun shells', blood = 'Blood', debris = 'Car debris', drugs = 'Thrown drugs', weapon = 'Thrown weapon', gsr = 'GSR kit' }
 local K9_KEYS = { heel = 'Heel / out of the car', sit = 'Sit', down = 'Down', speak = 'Speak', car = 'In / out of the car', options = 'Dog options' }
 
 ConfigMenu = {
@@ -59,6 +60,9 @@ ConfigMenu = {
         { title = "The officer's voice", help = 'Lines spoken out loud: asking for ID, the Miranda rights, a search, the breathalyzer.', rows = {
             { 'Voice.range', 'Heard up to', unit = 'm', help = 'By any player, quieter further off.' },
             { 'Voice.volume', 'Volume', unit = 'pct', help = '0 turns the lines off.' },
+        } },
+        { title = 'Language', rows = {
+            { 'Locale', 'Language', help = 'A file in c3r/config/locales/, without .json: en, pt-br, fr, de, es, ar, th, tr, ro, pl or id. Copy en.json to add another. Takes a restart of c3r.' },
         } },
         { title = 'For developers', adv = true, rows = {
             { 'Debug', 'Debug mode', help = 'Extra output for testing. Leave it off on a live server.' },
@@ -383,6 +387,39 @@ ConfigMenu = {
         { title = 'Flare glow', adv = true, rows = {
             { 'FlareLight.range', 'Range', unit = 'm' },
             { 'FlareLight.intensity', 'Brightness' },
+        } },
+    } },
+    { name = 'Evidence', res = 'lwk_evidence', sections = {
+        { title = 'General', rows = {
+            { 'Debug', 'Debug mode', help = 'Extra output in F8 for testing. Leave it off on a live server.' },
+            { 'Reach', 'Pick up from', unit = 'm' },
+            { 'BootReach', 'Bag from the back of a vehicle', unit = 'm' },
+            { 'DrawDistance', 'Shown within', unit = 'm' },
+            { 'Minutes', 'Left on the ground for', unit = 'minutes', help = 'Then it is gone.' },
+            { 'Near', 'Gone with no officer within', unit = 'm', help = 'For a minute.' },
+            { 'Cap', 'Most out on the server', help = 'The oldest goes first.' },
+            { 'Glint', 'Flashlight glint at night within', unit = 'm', help = '0: no glint.' },
+        } },
+        { title = 'Keys', help = 'Click a key, then press the new one. Takes a restart of lwk_evidence, and only reaches players who have not saved that key yet.', rows = {
+            { 'Keys.use', 'Pick up and bag', as = 'key' },
+        } },
+        { title = 'Lab', rows = {
+            { 'Lab.min', 'Results come back after at least', unit = 'minutes' },
+            { 'Lab.max', 'And at most', unit = 'minutes' },
+        } },
+        { title = 'GSR swab', rows = {
+            { 'Gsr.minutes', 'Positive for', unit = 'minutes', help = 'After they fired.' },
+            { 'Gsr.words[*]', 'Story gun word {n}', add = 'Add a word', adv = true, help = 'Someone carrying an item with this word in its name tests positive.' },
+        } },
+        { title = 'Chases', rows = {
+            { 'Toss.chance', 'Chance something is thrown out', help = 'Once a chase, 0 to 1. Only what is really in the car.' },
+            { 'Toss.after[*]', 'Thrown after {n}', unit = 's', adv = true, help = 'A random time between the two.' },
+            { 'Crash.drop', 'A crash is a speed drop of', unit = 'm/s', adv = true },
+        } },
+        { title = 'Props', adv = true, help = 'Any prop model works.', rows = {
+            { 'Kinds.*.label', '{name}: name', names = EVIDENCE },
+            { 'Kinds.*.model', '{name}: on the ground', names = EVIDENCE, blank = 'Nothing', help = MODEL },
+            { 'Kinds.*.hand', '{name}: in the hand', names = EVIDENCE, blank = 'Nothing in hand', help = MODEL },
         } },
     } },
 }

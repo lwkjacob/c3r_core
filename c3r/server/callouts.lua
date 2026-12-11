@@ -302,6 +302,13 @@ function C:moved(key)
     return #(GetEntityCoords(v.ent) - vector3(at.x, at.y, at.z))
 end
 
+-- Is that person sat in that story car (any seat)? false if either isn't in the world.
+function C:in_car(key, car)
+    local p, v = self.inc.people[key], self.inc.vehicles[car]
+    if not (p and v and p.ent and v.ent and DoesEntityExist(p.ent) and DoesEntityExist(v.ent)) then return false end
+    return GetVehiclePedIsIn(p.ent, false) == v.ent
+end
+
 -- The street the call is on, or (a point's name) the street that point is on.
 function C:street(at) return at and (self.inc.loc.streets or {})[at] or self.inc.loc.street end
 
@@ -345,8 +352,8 @@ function C:custody(key)
         if o.hidden then o.hidden = false Callouts.refresh(self.inc) end
         return id
     end
-    self:objective(id, ('Take %s in: book them at a station, or call prisoner transport'):format(self:name(key)),
-        { who = 'all', blip = key, hint = 'Seat them in your car and drive to a station, or radio for prisoner transport.' })
+    self:objective(id, L('Take %s in: book them at a station, or call prisoner transport'):format(self:name(key)),
+        { who = 'all', blip = key, hint = L('Seat them in your car and drive to a station, or radio for prisoner transport.') })
     return id
 end
 
@@ -416,6 +423,73 @@ function C:held()
     if ok then return held end
 end
 
+-- A lane drawn on the ground for every unit on the call (a stripe from point a to point b, and `back` m on past b): where
+-- the call's cars will drive, so nothing's put in their way. nil: gone.
+function C:lane(a, b, back)
+    local pts = self.inc.loc.points or {}
+    self.inc.lane = a and pts[a] and pts[b] and { a = vector3(pts[a].x, pts[a].y, pts[a].z), b = vector3(pts[b].x, pts[b].y, pts[b].z),
+        back = tonumber(back) or 0.0 } or nil
+    Callouts.send_clues(self.inc)
+end
+
+local AMBIENT = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true } -- (population types: random / ambient)
+-- A traffic car, with whoever's in it, gone: never one with a player in it, one in a traffic stop, or one a call made.
+local function clear_vehicle(veh)
+    local net, aboard, player = NetworkGetNetworkIdFromEntity(veh), {}, false
+    for seat = -1, 6 do
+        local ped = GetPedInVehicleSeat(veh, seat)
+        if ped ~= 0 then aboard[#aboard + 1] = ped player = player or IsPedAPlayer(ped) end
+    end
+    if player or Callouts.owns(net) or (TrafficInStop and TrafficInStop(net)) then return end
+    for _, ped in ipairs(aboard) do DeleteEntity(ped) end
+    DeleteEntity(veh)
+end
+
+-- The road from point a to point b (and `beyond` m on past a) closed to AI traffic, on the game of every unit on the call:
+-- no traffic comes onto it, and AI cars already on it, out of sight of every player, are taken away. The call's own
+-- 'drive' with stay still uses it. nil: open again.
+local ROAD_WIDTH = 12.0 -- m: both sides of the road
+local function on_road(r, p)
+    local dx, dy = r.b.x - r.a.x, r.b.y - r.a.y
+    local len = math.sqrt(dx * dx + dy * dy)
+    if len < 0.5 then return false end
+    dx, dy = dx / len, dy / len
+    local rx, ry = p.x - r.a.x, p.y - r.a.y
+    local along = rx * dx + ry * dy
+    return along > -r.beyond and along < len and math.abs(rx * dy - ry * dx) < ROAD_WIDTH / 2 and math.abs(p.z - r.a.z) < 10.0
+end
+function C:road(a, b, beyond)
+    local pts = self.inc.loc.points or {}
+    local r = a and pts[a] and pts[b] and { a = vector3(pts[a].x, pts[a].y, pts[a].z), b = vector3(pts[b].x, pts[b].y, pts[b].z),
+        beyond = tonumber(beyond) or 0.0, width = ROAD_WIDTH } or nil
+    self.inc.road = r
+    if r then
+        local players = {}
+        for _, id in ipairs(GetPlayers()) do
+            local ped = GetPlayerPed(id)
+            if ped ~= 0 then players[#players + 1] = GetEntityCoords(ped) end
+        end
+        for _, veh in ipairs(GetAllVehicles()) do
+            local at = GetEntityCoords(veh)
+            local seen = false
+            for _, p in ipairs(players) do seen = seen or #(p - at) < 60.0 end
+            if not seen and AMBIENT[GetEntityPopulationType(veh)] and on_road(r, at) then clear_vehicle(veh) end
+        end
+    end
+    Callouts.send_clues(self.inc)
+end
+
+-- How many lwk_scene cones, flares, barriers and posts stand within r metres (20) of a point (the call's spot); nil if
+-- lwk_scene isn't running.
+function C:scene(r, at)
+    if GetResourceState('lwk_scene') ~= 'started' then return nil end
+    local p = self.inc.loc.at
+    if at then p = self.inc.loc.points and self.inc.loc.points[at] end
+    if not p then return 0 end -- (this location hasn't got that point)
+    local ok, n = pcall(function() return exports.lwk_scene:count({ x = p.x, y = p.y, z = p.z }, r or 20.0) end)
+    return ok and tonumber(n) or 0
+end
+
 -- Is any unit on the call within m metres of that person (or, with no key, of the call's location)?
 function C:near(key, m)
     local p = key and self.inc.people[key]
@@ -451,7 +525,7 @@ function C:say(key, text)
     for src in pairs(self.inc.responders) do
         if #(pos(src) - GetEntityCoords(p.ent)) < 30.0 then
             TriggerClientEvent('c3r:stop:say', src, text, (p.o and p.o.identified and (p.o.identified.first .. ' ' .. p.o.identified.last))
-                or p.spec.label or 'Someone', p.net)
+                or p.spec.label or L('Someone'), p.net)
         end
     end
 end
@@ -459,7 +533,11 @@ end
 -- What they do now: 'scene' (back to what they were doing), 'go' (args = point), 'flee', 'surrender', 'wander',
 -- 'aim' (args = a person: weapon out, on them), 'brawl' (args = a person: fists, on them; a taser fires 'stunned'), 'hold' (weapon out, waiting; args = a person: on them), 'spray' (args = a point: a burst over it), 'shoot' (args = a point to fire from, or
 -- nil: wherever they stand), 'drive' (args = { car = a vehicle key, to? = a point, fast? }: into their car and off there, flat
--- out with fast, 'parked' fires once they're out of it; with no point they just keep going; -> false if it can't happen). Someone holding or shooting can't be talked to, and 'hail'
+-- out with fast, 'parked' fires once they're out of it; with no point they just keep going; stay: they pull up there and
+-- stay at the wheel, engine running, and 'parked' fires then; -> false if it can't happen), 'carry' (args = { from = a point,
+-- to = a vehicle key, prop? = a model }: back and forth, picking things up at the point and loading them into the back of the
+-- car, until given something else; put down while an officer talks to them, then back to it; -> false if the point or the
+-- car isn't there). Someone holding or shooting can't be talked to, and 'hail'
 -- fires instead; 'surrender' ends it. While an officer is talking to them, only flee and surrender go through (the stop
 -- runs them).
 local STOP_TASKS = { flee = 'flee', surrender = 'surrender' }
@@ -478,7 +556,12 @@ function C:task(key, name, args)
             v.spec.locked = false
             if v.owner then TriggerClientEvent('c3r:callout:apply', v.owner, { net = v.net, vehicle = true, locked = false }) end
         end
-        args, p.drive_left = { net = v.net, at = to, fast = args.fast }, DRIVE_SECONDS
+        args, p.drive_left = { net = v.net, at = to, fast = args.fast, stay = args.stay }, DRIVE_SECONDS
+    elseif name == 'carry' then
+        local v = self.inc.vehicles[args.to]
+        local from = self.inc.loc.points and self.inc.loc.points[args.from]
+        if not (v and v.net and from and p.net) then return false end
+        args = { from = from, net = v.net, prop = args.prop }
     elseif type(args) == 'string' then
         args = self.inc.loc.points and self.inc.loc.points[args] or nil
     end
@@ -531,14 +614,16 @@ function C:die(key)
     if owner and owner > 0 then TriggerClientEvent('c3r:callout:task', owner, p.net, 'die') end
 end
 
--- They drop where they stand, a casualty like an `injured` person: first aid, paramedics, 'aid'. vitals: as the person option.
-function C:collapse(key, vitals)
+-- They drop where they stand, a casualty like an `injured` person: first aid, paramedics, 'aid'. vitals, conditions: as the
+-- person options (conditions: what a player medic finds and treats).
+function C:collapse(key, vitals, conditions)
     local p = self.inc.people[key]
     if not (p and p.ent) or p.down then return end
     if p.in_contact then EndContact(p.in_contact) end
     p.down, p.task, p.fighting = true, nil, nil
     Entity(p.ent).state:set('c3r_down', true, true)
     if vitals then Entity(p.ent).state:set('c3r_vitals', vitals, true) end
+    if conditions then Ems.admit(p.net, conditions, vitals) end
     p.owner = nil -- (keep_up tells their game)
 end
 
@@ -602,8 +687,7 @@ local function record(inc)
     local l = inc.loc
     return { id = inc.id, name = inc.def.name, street = l.street, coords = l.at, priority = inc.def.priority,
              description = inc.report, voice = type(inc.def.voice) == 'string' and inc.def.voice or nil,
-             alert = type(inc.def.alert) == 'string' and inc.def.alert or (inc.def.tasking and 'Special tasking') or nil,
-             tasking = inc.def.tasking }
+             alert = type(inc.def.alert) == 'string' and inc.def.alert or nil }
 end
 
 local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
@@ -630,7 +714,7 @@ local function available(inc, o)
     return true
 end
 
-local function name_of(src) return GetPlayerName(src) or ('Unit ' .. src) end
+local function name_of(src) return GetPlayerName(src) or L('Unit %s'):format(src) end
 
 -- Where an objective's people / cars / evidence are, for the map: { net?, at, label, kind }.
 local function blips_for(inc, o)
@@ -676,7 +760,7 @@ function Callouts.refresh(inc)
     for src, r in pairs(inc.responders) do
         local card = { id = inc.id, name = inc.def.name, street = inc.loc.street, arrived = r.arrived ~= nil, mine = {}, team = {} }
         if not r.arrived then
-            card.mine[1] = { text = 'Respond to ' .. inc.loc.street }
+            card.mine[1] = { text = L('Respond to %s'):format(inc.loc.street) }
         else
             local o = r.holds and inc.objectives.by[r.holds]
             if o then card.mine[1] = { text = o.text, hint = o.hint, blips = blips_for(inc, o) } end
@@ -690,8 +774,8 @@ function Callouts.refresh(inc)
                 if oo then card.team[#card.team + 1] = { unit = name_of(other), text = oo.text } end
             end
             if not card.mine[1] then -- nothing free: help someone else
-                card.mine[1] = card.team[1] and { text = 'Assist ' .. card.team[1].unit .. ': ' .. card.team[1].text }
-                    or { text = 'Look around the scene' }
+                card.mine[1] = card.team[1] and { text = L('Assist %s: %s'):format(card.team[1].unit, card.team[1].text) }
+                    or { text = L('Look around the scene') }
             end
         end
         TriggerClientEvent('c3r:callout:card', src, card)
@@ -720,7 +804,6 @@ end
 
 local function offer(inc)
     local r = record(inc)
-    if inc.def.tasking then r.alert = 'Units needed' end -- (a joinable tasking: someone's on it already)
     for _, src in ipairs(on_duty_players(inc.def.service)) do
         if not Held[src] and not OnCall[src] then
             r.distance = #(pos(src) - inc.loc.at)
@@ -752,6 +835,12 @@ local function home_of(inc, spec)
     return inc.homes[street]
 end
 
+-- Names already in this call: two people never share one (a household's one surname made it happen, and a name
+-- on file gives back that person's record, so they'd be the same person).
+local function named(inc, p) return (p.first or '') .. ' ' .. (p.last or '') end
+local function name_free(inc, p) return not (inc.names and inc.names[named(inc, p)]) end
+local function use_name(inc, p) inc.names = inc.names or {} inc.names[named(inc, p)] = true end
+
 -- Someone on file with a warrant who's free to be here (spec.wanted). -> male, person, truth, their face | nil
 -- ponytail: held for 60 s (Generator.reserve), but only bound once their ped's made: a far-off point left unvisited
 -- for longer can have a stop pick them too. A face is kept only for people met on a stop, not on a call.
@@ -759,8 +848,9 @@ local function from_file(inc, spec)
     for _, id in ipairs(Db.wanted()) do
         if not Generator.taken(id) then
             local person, truth = Db.getPerson(id)
-            if person and person.warrant then
+            if person and person.warrant and name_free(inc, person) then
                 Generator.reserve(id)
+                use_name(inc, person)
                 if spec.home then
                     person.address = home_of(inc, spec)
                     Db.setAddress(id, person.address)
@@ -782,7 +872,7 @@ local function make_record(inc, spec)
     if male == nil then male = math.random() < .5 end
     local secret = spec.secret or (spec.wanted and 'warrant') or 'clean'
     local person, truth
-    for _ = 1, 3 do -- a name already on file keeps its own story: try another
+    for _ = 1, 6 do -- a name already on file keeps its own story, or already in this call: try another
         local p = Generator.person(male, secret)
         if spec.home then p.address = home_of(inc, spec) end
         if spec.family then
@@ -796,9 +886,13 @@ local function make_record(inc, spec)
         if spec.demeanor then p.truth.demeanor = spec.demeanor end
         if spec.flags then p.flags = spec.flags end
         if spec.warrant then p.warrant = spec.warrant end
-        person, truth = Db.createPerson(p)
-        if truth.secret == secret then break end
+        if name_free(inc, p) then
+            person, truth = Db.createPerson(p)
+            if truth.secret == secret then break end
+        end
     end
+    if not person then person, truth = Db.createPerson(Generator.person(male, secret)) end -- (ponytail: 6 clashes in a row)
+    use_name(inc, person)
     return male, person, truth
 end
 
@@ -832,11 +926,25 @@ function Callouts.send_clues(inc)
                                 drag = cl.spec.drag and cl.net and true or nil, spikes = cl.spec.spikes }
         end
     end
-    for src in pairs(inc.responders) do TriggerClientEvent('c3r:callout:clues', src, inc.id, list) end
+    for src in pairs(inc.responders) do
+        TriggerClientEvent('c3r:callout:clues', src, inc.id, list)
+        TriggerClientEvent('c3r:callout:lane', src, inc.id, inc.lane)
+        TriggerClientEvent('c3r:callout:road', src, inc.id, inc.road)
+    end
 end
 
 -- Who everyone is: their records (a real person, the story's truth, what they carry) and the cars' papers. Made once,
 -- when the first unit gets close: what a story knows about someone doesn't depend on where the officers are.
+-- Ambient traffic on or right by the spot a call's car is about to be made on: gone first, with whoever's in it, or the
+-- two get stuck on each other. Never a car with a player in it, one in a traffic stop, or anything a script made.
+local CLEAR_TRAFFIC = 15.0 -- m round the spot
+local function clear_traffic(at)
+    local here = vector3(at.x, at.y, at.z)
+    for _, veh in ipairs(GetAllVehicles()) do
+        if AMBIENT[GetEntityPopulationType(veh)] and #(GetEntityCoords(veh) - here) < CLEAR_TRAFFIC then clear_vehicle(veh) end
+    end
+end
+
 local function records(inc)
     for _, p in ipairs(inc.people_list) do
         if inc.state ~= 'open' then return end
@@ -917,6 +1025,7 @@ local function make_near(inc)
         if inc.state ~= 'open' then return end
         local at = point(inc, v.spec.at)
         if not v.ent and (not v.spec.later or v.brought) and in_range(inc, at) then
+            clear_traffic(at)
             local ent = CreateVehicleServerSetter(GetHashKey(v.spec.model), 'automobile', at.x, at.y, at.z, heading_of(at) or 0.0)
             local net = net_of(ent)
             if not net then
@@ -982,8 +1091,15 @@ local function drive_on(inc, p)
     if task and task.name == 'drive' and task.args.at then -- (no point: they just keep going)
         local at, in_car = task.args.at, GetVehiclePedIsIn(p.ent, false) ~= 0
         p.drive_left = p.drive_left - 1
-        if p.drive_left <= 0 or (in_car and #(GetEntityCoords(p.ent) - vector3(at.x, at.y, at.z)) < 10.0) then
-            p.task, p.parking = nil, 0
+        if p.drive_left <= 0 or (in_car and #(GetEntityCoords(p.ent) - vector3(at.x, at.y, at.z)) < (task.args.stay and 5.0 or 10.0)) then
+            p.task = nil
+            if task.args.stay and in_car then -- (pulled up at the wheel: foot on the brake, on whichever game has them)
+                p.task = { name = 'halt' }
+                local owner = NetworkGetEntityOwner(p.ent)
+                if owner and owner > 0 then TriggerClientEvent('c3r:callout:task', owner, p.net, 'halt') end
+                return fire(inc, 'parked', p.key)
+            end
+            p.parking = 0
         end
     end
     if not p.parking then return end
@@ -1023,7 +1139,7 @@ local function keep_up(inc)
             end
         end
         -- (a fare's being got into a taxi by whichever game: their scene would stop them getting in)
-        if free and not p.fare and (GetVehiclePedIsIn(p.ent, false) == 0 or (p.task and p.task.name == 'drive')) then
+        if free and not p.fare and (GetVehiclePedIsIn(p.ent, false) == 0 or (p.task and (p.task.name == 'drive' or p.task.name == 'halt'))) then
             local owner = NetworkGetEntityOwner(p.ent)
             local car = p.spec.seated and inc.vehicles[p.spec.seated]
             if owner and owner > 0 and owner ~= p.owner and (not car or car.net) then -- (their car's made after them)
@@ -1203,7 +1319,9 @@ function Callouts.hail(p, src) fire(p.inc, 'hail', p.key, src) end
 
 function Callouts.contact(s, p)
     p.in_contact = s.src
-    if p.task and p.task.name == 'drive' then p.task = nil end -- (pulled over, or caught at the car: the stop has them)
+    if p.task and (p.task.name == 'drive' or p.task.name == 'halt') then p.task = nil end -- (pulled over, or caught at the car: the stop has them)
+    -- (carrying: put it down to talk. The task stays: when the talking's over, keep_up gives it back)
+    if p.task and p.task.name == 'carry' and p.owner then TriggerClientEvent('c3r:callout:task', p.owner, p.net, 'put_down') end
     p.parking = nil
     fire(p.inc, 'contact', p.key, s.src)
 end
@@ -1280,9 +1398,7 @@ end
 
 -- story: the id of one to ask for (/requestcall armed active). Not one of this callout's: any.
 -- service: whose call it is ('police' | 'ambulance'): near's own, if near is given.
--- tasking: a special tasking (def.tasking) of that kind, or true for any. Without it (or only), never a tasking: dispatch
--- doesn't put those out, an officer asks for one (Callouts.request). A tasking made near an officer is theirs at once.
-function Callouts.create(near, only, story, service, tasking)
+function Callouts.create(near, only, story, service)
     local c = cfg()
     service = (near and ServiceOf(near)) or service or 'police'
     local officers = near and { near } or on_duty_players(service)
@@ -1299,9 +1415,7 @@ function Callouts.create(near, only, story, service, tasking)
     end
     local options = {}
     for _, def in ipairs(DefList) do
-        local kind = not only and def.enabled ~= false and (def.service or 'police') == service
-            and (tasking and def.tasking and (tasking == true or def.tasking == tasking) or (not tasking and not def.tasking))
-        if (only and def == only) or kind then
+        if (only and def == only) or (not only and def.enabled ~= false and (def.service or 'police') == service) then
             local locs, nearest, nearest_d = {}, nil, math.huge
             local wanted
             for _, s in ipairs(story and def.story_list or {}) do if s.id == story then wanted = s end end
@@ -1314,7 +1428,7 @@ function Callouts.create(near, only, story, service, tasking)
                     end
                 end
             end
-            if not locs[1] and (only or tasking) and nearest then locs[1] = nearest end
+            if not locs[1] and only and nearest then locs[1] = nearest end
             if locs[1] then options[#options + 1] = { def = def, locs = locs, weight = def.weight or 1 } end
         end
     end
@@ -1341,28 +1455,7 @@ function Callouts.create(near, only, story, service, tasking)
         return nil, 'no_callout'
     end
     log('callout %d: %s (%s) at %s', inc.id, def.id, tostring(inc.story.id), inc.loc.street)
-    if def.tasking and near then -- (theirs, straight away: dispatch gives it to them; a joinable one asks for more units)
-        local ok, why = Callouts.respond(near, inc.id, true)
-        if not ok then close(inc, 'gone') return nil, why end -- (on a call already, off duty: nobody's, so nobody's)
-        if def.joinable then offer(inc) else board() end
-    else
-        offer(inc)
-    end
-    return inc
-end
-
--- A special tasking for an officer who asked for one (on the radio, /requesttasking): kind = 'protection' | 'event' |
--- 'business'..., or a tasking's file name (protect), or nil for any. -> incident | nil, why
-function Callouts.request(src, kind, story)
-    if not IsOnDuty(src) then return nil, 'off_duty' end
-    if OnCall[src] then return nil, 'already_on_call' end
-    local by_kind = false -- (a kind first: 'business' is a kind, and its file's name too; switched off is off)
-    for _, d in ipairs(DefList) do if d.tasking and d.tasking == kind then by_kind = true end end
-    local only = not by_kind and type(kind) == 'string' and Callouts.find(kind) or nil
-    if only and not only.tasking then only = nil end
-    if not only and kind and not by_kind then return nil, 'no_tasking' end
-    local inc = Callouts.create(src, only, story, nil, not only and (kind or true) or nil)
-    if not inc then return nil, 'no_tasking' end
+    offer(inc)
     return inc
 end
 
@@ -1371,7 +1464,7 @@ function Callouts.of(src) return OnCall[src] end -- the call they're on, if any
 function Callouts.open_list() local l = {} for _, inc in pairs(Open) do l[#l + 1] = inc end return l end
 
 -- Respond: to call id, or (nil) the nearest open one. -> true | nil, reason
-function Callouts.respond(src, id, assigned)
+function Callouts.respond(src, id)
     if not IsOnDuty(src) then return nil, 'off_duty' end
     if OnCall[src] then return nil, 'already_on_call' end
     local inc = id and Open[id]
@@ -1379,12 +1472,10 @@ function Callouts.respond(src, id, assigned)
         local best
         for _, x in pairs(Open) do
             local d = #(pos(src) - x.loc.at)
-            local theirs = x.def.tasking and not x.def.joinable and next(x.responders) -- (someone else's solo tasking)
-            if (x.def.service or 'police') == ServiceOf(src) and not theirs and (not best or d < best) then inc, best = x, d end
+            if (x.def.service or 'police') == ServiceOf(src) and (not best or d < best) then inc, best = x, d end
         end
     end
     if not inc or inc.state ~= 'open' then return nil, 'no_callout' end
-    if inc.def.tasking and not inc.def.joinable and next(inc.responders) then return nil, 'solo_tasking' end
     inc.responders[src] = {}
     OnCall[src] = inc
     Recent[src] = Recent[src] or {}
@@ -1392,7 +1483,6 @@ function Callouts.respond(src, id, assigned)
     Recent[src][inc.def.id][inc.story.id] = os.time()
     TriggerEvent('c3r:calloutAccepted', src, record(inc))
     local r = record(inc)
-    r.say = assigned or nil -- (given to them, not taken from an offer: dispatch says it as it hands it over)
     r.waypoint = inc.waypoint -- (moved on from the call's spot: c:waypoint)
     TriggerClientEvent('c3r:callout:joined', src, r)
     Callouts.refresh(inc)
@@ -1428,7 +1518,6 @@ function Callouts.leave(src)
     if not inc then return nil, 'not_on_call' end
     OnCall[src] = nil
     inc.responders[src] = nil
-    if inc.def.tasking then TriggerEvent('c3r:note', src, ('Stood down early from the %s.'):format(inc.def.name:lower())) end
     TriggerEvent('c3r:calloutEnded', src, false)
     TriggerClientEvent('c3r:callout:ended', src, false)
     if not next(inc.responders) then
@@ -1451,7 +1540,7 @@ function Callouts.tick(now)
         for _, service in ipairs({ 'police', 'ambulance' }) do -- (each its own clock and its own max_open)
             next_at[service] = next_at[service] or now + math.random(every[1], every[2])
             local open = 0
-            for _, inc in pairs(Open) do if (inc.def.service or 'police') == service and not inc.def.tasking then open = open + 1 end end
+            for _, inc in pairs(Open) do if (inc.def.service or 'police') == service then open = open + 1 end end
             if now >= next_at[service] and open < (c.max_open or 2) then
                 next_at[service] = now + math.random(every[1], every[2])
                 Callouts.create(nil, nil, nil, service)
@@ -1462,7 +1551,7 @@ function Callouts.tick(now)
         if not next(inc.responders) and now - inc.created > (c.expire or 300) then
             log('callout %d: nobody took it', inc.id)
             close(inc, 'gone')
-        elseif now - inc.created > (inc.def.max_minutes or (inc.def.tasking and 40) or c.max_minutes or 30) * 60 then
+        elseif now - inc.created > (inc.def.max_minutes or c.max_minutes or 30) * 60 then
             log('callout %d: time limit', inc.id)
             Callouts.cancel(inc)
         else
@@ -1682,13 +1771,6 @@ RegisterCommand('requestcall', function(src, args)
     if not inc then TriggerClientEvent('c3r:callout:refused', src, only and why == 'no_callout' and (only.name .. ': every location is in use.') or why) end
 end, false)
 
--- /requesttasking [kind | file] [story]: a special tasking now, yours (what the radio's "requesting a special tasking" does).
-RegisterCommand('requesttasking', function(src, args)
-    if src <= 0 then return end
-    local inc, why = Callouts.request(src, args[1], args[2])
-    if not inc then TriggerClientEvent('c3r:callout:refused', src, why) end
-end, false)
-
 -- A game starting up (or c3r restarting on it): the calls open now.
 RegisterNetEvent('c3r:callout:sync', function() board() end)
 
@@ -1858,12 +1940,26 @@ end)
 -- Onto a call from the MDT. -> true | nil, reason
 exports('joinCall', function(src, id) return Callouts.respond(src, id) end)
 
+-- Offers on hold for an officer ("hold my call outs", /togglecalls). The state bag lets lwk_control's radio see it.
+local function hold(src, held)
+    Held[src] = held or nil
+    Player(src).state:set('c3rCallsHeld', held == true, true)
+end
+
 exports('setCalloutOffers', function(src, on)
     src = tonumber(src)
     if not src then return nil, 'no_player' end
-    Held[src] = not on or nil
+    hold(src, not on)
     return true
 end)
+
+-- /togglecalls: hold or resume your call offers (lwk_control's radio does the same by voice).
+RegisterCommand('togglecalls', function(src)
+    if src <= 0 then return end
+    if not IsOnDuty(src) then return TriggerClientEvent('c3r:callout:refused', src, 'off_duty') end
+    hold(src, not Held[src])
+    TriggerClientEvent('c3r:callout:held', src, Held[src] == true)
+end, false)
 
 -- A new call now, near that officer, put out to everyone.
 exports('offerCallout', function(src)
@@ -1899,16 +1995,6 @@ exports('requestCallout', function(src, id, story)
     local inc, why = Callouts.create(src, def, story)
     if inc then return true end
     return false, why or 'no_callout'
-end)
-
--- A special tasking for that officer, theirs at once (lwk_control's "requesting a special tasking"). kind: 'protection',
--- 'event', 'business'..., or nil for any. -> true, name | false, why ('off_duty', 'already_on_call', 'no_tasking')
-exports('requestTasking', function(src, kind)
-    src = tonumber(src)
-    if not src then return false, 'off_duty' end
-    local inc, why = Callouts.request(src, type(kind) == 'string' and kind or nil)
-    if inc then return true, inc.def.name end
-    return false, why
 end)
 
 -- What a loaded callout is, as plain data. -> { id, name, resource, file, stories = { ids }, points, locations } | nil
