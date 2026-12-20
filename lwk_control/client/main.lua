@@ -448,8 +448,11 @@ local function voice_up()
 end
 AddEventHandler('onResourceStop', function(res) if res == GetCurrentResourceName() then voice_up() end end)
 
+-- With c3r running, the radio and PA are for officers on duty only.
+local function off_duty() return GetResourceState('c3r') == 'started' and Pd('isOnDuty') ~= true end
+
 RegisterCommand('+lwk_control_ptt', function()
-    if IsPauseMenuActive() or talk_held or pa_held then return end
+    if IsPauseMenuActive() or talk_held or pa_held or off_duty() then return end
     ptt_held = true
     voice_down()
     expire_mode()
@@ -469,7 +472,7 @@ RegisterKeyMapping('+lwk_control_ptt', 'Push to talk (lwk_control)', 'keyboard',
 
 -- The PA: no radio animation or clicks, and dispatch never hears it.
 RegisterCommand('+lwk_control_pa', function()
-    if IsPauseMenuActive() or ptt_held or talk_held or pa_held then return end
+    if IsPauseMenuActive() or ptt_held or talk_held or pa_held or off_duty() then return end
     pa_held = true
     voice_down((Config.PmaVoice or {}).pa_range)
     SendNUIMessage({ type = 'paDown' })
