@@ -446,6 +446,15 @@
     "Report": "Rapor",
     "911 Call": "911 Çağrısı",
     "Patient care": "Hasta bakımı",
-    "Citation": "Ceza"
+    "Citation": "Ceza",
+    "Print Citation": "Cezayı yazdır",
+    "Citation printed. Hand it to the driver.": "Ceza yazdırıldı. Sürücüye teslim et.",
+    "Get in your patrol car to print.": "Yazdırmak için devriye aracına bin.",
+    "Hand over the citation": "Cezayı teslim et",
+    "Press %s.": "%s tuşuna bas.",
+    "Hand over a printed citation (lwk_mdt)": "Yazdırılmış cezayı teslim et (lwk_mdt)",
+    "Only the citation for the stop you are on can be printed.": "Yalnızca sürmekte olan durdurmanın cezası yazdırılabilir.",
+    "Save it as a citation with at least one charge first.": "Önce en az bir suçlamayla ceza olarak kaydet.",
+    "Citation printed": "Ceza yazdırıldı"
   }
 }

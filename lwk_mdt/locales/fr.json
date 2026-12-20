@@ -446,6 +446,15 @@
     "Report": "Rapport",
     "911 Call": "Appel 911",
     "Patient care": "Soins au patient",
-    "Citation": "Contravention"
+    "Citation": "Contravention",
+    "Print Citation": "Imprimer la contravention",
+    "Citation printed. Hand it to the driver.": "Contravention imprimée. Remettez-la au conducteur.",
+    "Get in your patrol car to print.": "Montez dans votre voiture de patrouille pour imprimer.",
+    "Hand over the citation": "Remettre la contravention",
+    "Press %s.": "Appuyez sur %s.",
+    "Hand over a printed citation (lwk_mdt)": "Remettre une contravention imprimée (lwk_mdt)",
+    "Only the citation for the stop you are on can be printed.": "Seule la contravention du contrôle en cours peut être imprimée.",
+    "Save it as a citation with at least one charge first.": "Enregistrez-la d'abord comme contravention avec au moins une infraction.",
+    "Citation printed": "Contravention imprimée"
   }
 }

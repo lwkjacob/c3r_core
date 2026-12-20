@@ -297,6 +297,8 @@ const sfx = (() => {
     return {
         ran: () => play(() => { tone(880, 0, 0.07, 0.05); tone(1175, 0.08, 0.09, 0.05); }),
         saved: () => play(() => tone(660, 0, 0.1, 0.05)),
+        printed: () => play(() => { for (let i = 0; i < 10; i++) tone(i % 2 ? 260 : 210, i * 0.07, 0.06, 0.04); }), // a printer's chatter
+
         signed: () => play(() => { tone(660, 0, 0.08, 0.05); tone(880, 0.09, 0.08, 0.05); tone(1320, 0.18, 0.14, 0.05); }),
     };
 })();
@@ -871,6 +873,7 @@ async function reportScreen(token, id, presetForm) {
                 ${ro ? '' : `<button class="fbtn" id="mch">Manage Charges</button>
                     <button class="fbtn" id="rebuild" title="Replace the narrative with a fresh draft from the timeline">Rebuild Narrative</button>
                     <button class="fbtn" id="del">Delete</button>
+                    ${r.printable ? `<button class="fbtn" id="print">Print Citation</button>` : ''}
                     <button class="fbtn" id="save">${signed ? 'Save Changes' : 'Save'}</button>
                     ${signed ? '' : '<button class="fbtn go" id="sign">Sign</button>'}`}</div>
             <div class="fscroll"><div class="paper">
@@ -958,6 +961,7 @@ async function reportScreen(token, id, presetForm) {
             + frow(fbox('Counts', on.length, 3), fbox(warn ? 'Fine' : 'Total Fine', warn ? 'WRITTEN WARNING: NO FINE' : money(total), 6), fbox('Total Points', pts, 3));
         $('#total').textContent = `${tr('%s selected', ids.length)} · ` + (warn ? tr('Written warning: no fine') : tr('Total fine: %s', money(total)));
         view.querySelectorAll('.fpick').forEach((b) => b.classList.toggle('on', b.dataset.form === form));
+        if ($('#print')) $('#print').hidden = form !== 'citation';
         tab();
     };
     view.querySelectorAll('.fpick').forEach((b) => (b.onclick = () => { form = b.dataset.form; update(); keep(); }));
@@ -988,6 +992,17 @@ async function reportScreen(token, id, presetForm) {
     };
     $('#save').onclick = () => save(false);
     if ($('#sign')) $('#sign').onclick = () => save(true);
+    // saved as it stands, then printed in the car (the server checks it's this stop's citation with charges on it)
+    if ($('#print')) $('#print').onclick = async () => {
+        let res = await req('save', { id: s.id, form, charges: chosen(), narrative: narr.value, auto });
+        if (!res.error) res = await req('print', { id: s.id });
+        if (res.error) return toast(res.error);
+        delete unsaved[s.id];
+        sfx.printed();
+        toast(tr('Citation printed. Hand it to the driver.'));
+        await refresh();
+        rerender();
+    };
     $('#rebuild').onclick = () => { auto = true; save(false); };
     $('#del').onclick = async (e) => {
         const b = e.currentTarget;

@@ -446,6 +446,15 @@
     "Report": "Laporan",
     "911 Call": "Panggilan 911",
     "Patient care": "Perawatan pasien",
-    "Citation": "Tilang"
+    "Citation": "Tilang",
+    "Print Citation": "Cetak tilang",
+    "Citation printed. Hand it to the driver.": "Tilang dicetak. Serahkan ke pengemudi.",
+    "Get in your patrol car to print.": "Masuk ke mobil patroli untuk mencetak.",
+    "Hand over the citation": "Serahkan tilang",
+    "Press %s.": "Tekan %s.",
+    "Hand over a printed citation (lwk_mdt)": "Serahkan tilang yang dicetak (lwk_mdt)",
+    "Only the citation for the stop you are on can be printed.": "Hanya tilang untuk pemberhentian yang sedang berlangsung yang bisa dicetak.",
+    "Save it as a citation with at least one charge first.": "Simpan dulu sebagai tilang dengan setidaknya satu dakwaan.",
+    "Citation printed": "Tilang dicetak"
   }
 }

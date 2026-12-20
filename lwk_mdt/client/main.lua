@@ -93,6 +93,10 @@ end
 RegisterNUICallback('req', function(data, cb)
     -- the pop-out link uses the address this game is connected to, when the server has no better one
     if data.name == 'popout' then data.args = { endpoint = GetCurrentServerEndpoint() } end
+    if data.name == 'print' then -- the printer's in the patrol car
+        local veh = GetVehiclePedIsIn(PlayerPedId(), false)
+        if veh == 0 or GetVehicleClass(veh) ~= 18 then return cb({ error = L('Get in your patrol car to print.') }) end
+    end
     if data.name == 'civ911' then -- the caller's position goes with the call
         local p = GetEntityCoords(PlayerPedId())
         data.args = { text = type(data.args) == 'table' and data.args.text or nil, x = p.x, y = p.y, z = p.z, location = street_at(p) }
@@ -232,6 +236,108 @@ end)
 -- A plate or name check over the radio: show the record now, or when the MDT next opens.
 RegisterNetEvent('lwk_mdt:show', function(view)
     if is_open then SendNUIMessage({ type = 'show', view = view }) else queued_view = view end
+end)
+
+-- ─── a printed citation: carried to the driver and handed over ───────────────
+-- Printed in the car (server H.print), it's a clipboard in the hand on foot. E beside someone on the stop hands it
+-- over: c3r's own Ticket for them (its server checks the stop and the range), so the stop ends the same way.
+
+local printed = nil   -- the incident id while one's carried
+local prop = nil      -- the clipboard in hand (true while it loads)
+local near = nil      -- net id of the stop's person within reach
+local claimed = false -- c3r's E stands aside while ours is in reach (its contract: c3rKeyE)
+local CLIP, DICT, GIVE = 'p_amb_clipboard_01', 'missfam4', 'mp_common' -- (c3r's ticket clipboard and pose)
+
+local function card(title, text) pcall(function() exports.c3r:prompt('mdt_citation', 'info', title, text) end) end
+
+local function key_name(cmd, fallback)
+    local s = GetControlInstructionalButton(0, (GetHashKey(cmd) | 0x80000000) & 0xFFFFFFFF, true)
+    return type(s) == 'string' and s:match('^t_(.+)$') or fallback
+end
+
+local function loaded(dict, model) -- (model: optional)
+    RequestAnimDict(dict)
+    if model then RequestModel(model) end
+    local ready = function() return HasAnimDictLoaded(dict) and (not model or HasModelLoaded(model)) end
+    local deadline = GetGameTimer() + 2000
+    while not ready() and GetGameTimer() < deadline do Wait(50) end
+    return ready()
+end
+
+local function hold(me)
+    prop = true
+    local model = GetHashKey(CLIP)
+    if not loaded(DICT, model) then prop = nil return end
+    local c = GetEntityCoords(me)
+    local p = CreateObject(model, c.x, c.y, c.z + 0.2, true, true, false)
+    SetModelAsNoLongerNeeded(model)
+    AttachEntityToEntity(p, me, GetPedBoneIndex(me, 36029), 0.16, 0.08, 0.1, -130.0, -50.0, 0.0, true, true, false, true, 1, true)
+    TaskPlayAnim(me, DICT, 'base', 2.0, -2.0, -1, 49, 0.0, false, false, false)
+    prop = p
+end
+
+local function put_away()
+    if type(prop) ~= 'number' then return end
+    if DoesEntityExist(prop) then DeleteEntity(prop) end
+    StopAnimTask(PlayerPedId(), DICT, 'base', 1.0)
+    prop = nil
+end
+
+-- the stop's person beside me (at their window, or stood out of the car) -> net id | nil
+local function person_near(me, stop)
+    local pos = GetEntityCoords(me)
+    for _, p in ipairs(stop.people or {}) do
+        local ped = NetworkDoesNetworkIdExist(p.net) and NetToPed(p.net) or 0
+        if ped ~= 0 and not IsEntityDead(ped) and #(GetEntityCoords(ped) - pos) < (IsPedInAnyVehicle(ped, false) and 3.0 or 2.0) then
+            return p.net
+        end
+    end
+end
+
+RegisterNetEvent('lwk_mdt:printed', function(id) printed = id end)
+
+CreateThread(function()
+    while true do
+        local me, n = PlayerPedId(), nil
+        local ok, stop = pcall(function() return exports.c3r:getStop() end)
+        if printed and not (ok and stop) then printed = nil end -- the stop's over: the paper's no use now
+        local on_foot = printed and not IsPedInAnyVehicle(me, false) and not IsEntityDead(me)
+        if on_foot then
+            if not prop then hold(me) end
+            n = person_near(me, stop)
+        else
+            put_away()
+        end
+        if n or claimed then LocalPlayer.state:set('c3rKeyE', n ~= nil, false) end
+        claimed = n ~= nil
+        if n ~= near then
+            near = n
+            if n then card(L('Hand over the citation'), L('Press %s.'):format(key_name('+lwk_mdt_hand', 'E')))
+            else card(nil) end
+        end
+        Wait(printed and 200 or 1000)
+    end
+end)
+
+RegisterCommand('+lwk_mdt_hand', function()
+    local net = near
+    if not net or not printed or IsNuiFocused() then return end
+    printed, near = nil, nil
+    card(nil) -- (the claim on E goes on the next tick: c3r's E on this same press must still stand aside)
+    TriggerServerEvent('c3r:stop:act', 'cite', nil, net) -- (the wheel's Ticket: "Sign here, please", counted, on the timeline)
+    put_away()
+    CreateThread(function()
+        if loaded(GIVE) then TaskPlayAnim(PlayerPedId(), GIVE, 'givetake1_a', 8.0, -8.0, 1500, 49, 0.0, false, false, false) end
+    end)
+end, false)
+RegisterCommand('-lwk_mdt_hand', function() end, false)
+RegisterKeyMapping('+lwk_mdt_hand', L('Hand over a printed citation (lwk_mdt)'), 'keyboard', 'E')
+
+AddEventHandler('onResourceStop', function(res)
+    if res ~= GetCurrentResourceName() then return end
+    put_away()
+    if claimed then LocalPlayer.state:set('c3rKeyE', false, false) end
+    card(nil)
 end)
 
 -- ─── lwk_control bridge ──────────────────────────────────────────────────────

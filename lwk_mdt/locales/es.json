@@ -446,6 +446,15 @@
     "Report": "Informe",
     "911 Call": "Llamada al 911",
     "Patient care": "Atención al paciente",
-    "Citation": "Multa"
+    "Citation": "Multa",
+    "Print Citation": "Imprimir multa",
+    "Citation printed. Hand it to the driver.": "Multa impresa. Entrégasela al conductor.",
+    "Get in your patrol car to print.": "Sube a tu patrulla para imprimir.",
+    "Hand over the citation": "Entregar la multa",
+    "Press %s.": "Pulsa %s.",
+    "Hand over a printed citation (lwk_mdt)": "Entregar una multa impresa (lwk_mdt)",
+    "Only the citation for the stop you are on can be printed.": "Solo se puede imprimir la multa del control en curso.",
+    "Save it as a citation with at least one charge first.": "Guárdala primero como multa con al menos un cargo.",
+    "Citation printed": "Multa impresa"
   }
 }

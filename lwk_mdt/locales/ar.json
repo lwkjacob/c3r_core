@@ -446,6 +446,15 @@
     "Report": "تقرير",
     "911 Call": "بلاغ 911",
     "Patient care": "رعاية المريض",
-    "Citation": "مخالفة"
+    "Citation": "مخالفة",
+    "Print Citation": "طباعة المخالفة",
+    "Citation printed. Hand it to the driver.": "طُبعت المخالفة. سلّمها للسائق.",
+    "Get in your patrol car to print.": "اركب سيارة الدورية للطباعة.",
+    "Hand over the citation": "تسليم المخالفة",
+    "Press %s.": "اضغط %s.",
+    "Hand over a printed citation (lwk_mdt)": "تسليم مخالفة مطبوعة (lwk_mdt)",
+    "Only the citation for the stop you are on can be printed.": "لا يمكن طباعة إلا مخالفة الإيقاف الجاري.",
+    "Save it as a citation with at least one charge first.": "احفظها أولاً كمخالفة بتهمة واحدة على الأقل.",
+    "Citation printed": "طُبعت المخالفة"
   }
 }

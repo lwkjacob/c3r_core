@@ -446,6 +446,15 @@
     "Report": "Bericht",
     "911 Call": "911-Notruf",
     "Patient care": "Patientenversorgung",
-    "Citation": "Strafzettel"
+    "Citation": "Strafzettel",
+    "Print Citation": "Strafzettel drucken",
+    "Citation printed. Hand it to the driver.": "Strafzettel gedruckt. Gib ihn dem Fahrer.",
+    "Get in your patrol car to print.": "Steig zum Drucken in deinen Streifenwagen.",
+    "Hand over the citation": "Strafzettel übergeben",
+    "Press %s.": "Drücke %s.",
+    "Hand over a printed citation (lwk_mdt)": "Gedruckten Strafzettel übergeben (lwk_mdt)",
+    "Only the citation for the stop you are on can be printed.": "Nur der Strafzettel für deine laufende Kontrolle kann gedruckt werden.",
+    "Save it as a citation with at least one charge first.": "Speichere ihn zuerst als Strafzettel mit mindestens einem Vorwurf.",
+    "Citation printed": "Strafzettel gedruckt"
   }
 }

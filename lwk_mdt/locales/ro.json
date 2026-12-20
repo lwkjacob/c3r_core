@@ -446,6 +446,15 @@
     "Report": "Raport",
     "911 Call": "Apel 911",
     "Patient care": "Îngrijire pacient",
-    "Citation": "Amendă"
+    "Citation": "Amendă",
+    "Print Citation": "Tipărește amenda",
+    "Citation printed. Hand it to the driver.": "Amendă tipărită. Înmânează-i-o șoferului.",
+    "Get in your patrol car to print.": "Urcă în mașina de patrulare ca să tipărești.",
+    "Hand over the citation": "Înmânează amenda",
+    "Press %s.": "Apasă %s.",
+    "Hand over a printed citation (lwk_mdt)": "Înmânează o amendă tipărită (lwk_mdt)",
+    "Only the citation for the stop you are on can be printed.": "Se poate tipări doar amenda pentru oprirea în curs.",
+    "Save it as a citation with at least one charge first.": "Salveaz-o mai întâi ca amendă cu cel puțin o acuzație.",
+    "Citation printed": "Amendă tipărită"
   }
 }

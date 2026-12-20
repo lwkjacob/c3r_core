@@ -446,6 +446,15 @@
     "Report": "Raport",
     "911 Call": "Zgłoszenie 911",
     "Patient care": "Opieka nad pacjentem",
-    "Citation": "Mandat"
+    "Citation": "Mandat",
+    "Print Citation": "Drukuj mandat",
+    "Citation printed. Hand it to the driver.": "Mandat wydrukowany. Wręcz go kierowcy.",
+    "Get in your patrol car to print.": "Wsiądź do radiowozu, aby drukować.",
+    "Hand over the citation": "Wręcz mandat",
+    "Press %s.": "Naciśnij %s.",
+    "Hand over a printed citation (lwk_mdt)": "Wręcz wydrukowany mandat (lwk_mdt)",
+    "Only the citation for the stop you are on can be printed.": "Można wydrukować tylko mandat z trwającej kontroli.",
+    "Save it as a citation with at least one charge first.": "Najpierw zapisz go jako mandat z co najmniej jednym zarzutem.",
+    "Citation printed": "Mandat wydrukowany"
   }
 }

@@ -858,6 +858,7 @@ function H.report(src, a)
         auto = inc.narrative == nil, events = inc.events, people = people, vehicles = vehicles,
         can_edit = can_edit(src, inc), signed_by = inc.signed_by, signed_at = inc.signed_at,
         coords = inc.coords, caller = inc.caller, pcr = inc.pcr, exhibits = inc.exhibits,
+        printable = inc.kind == 'stop' and inc == current(src), -- (the stop they're on: its citation can be printed)
     }
 end
 
@@ -985,6 +986,18 @@ function H.new(src, a)
     if v then inc.plates[1] = v.plate v.contacts = Records.add_unique(v.contacts, inc.id) save('v', v.plate, v) end
     save_inc(inc)
     return { id = inc.id }
+end
+
+-- Print the citation for the stop the officer is on, in the car. They carry it to the driver and hand it over
+-- (client/main.lua), which ends the stop the same as the wheel's Ticket.
+function H.print(src, a)
+    local inc = Incidents[tonumber(a.id) or -1]
+    if not inc or inc ~= current(src) or inc.kind ~= 'stop' then return { error = L('Only the citation for the stop you are on can be printed.') } end
+    if inc.form ~= 'citation' or #(inc.charges or {}) == 0 then return { error = L('Save it as a citation with at least one charge first.') } end
+    if GetVehiclePedIsIn(GetPlayerPed(src), false) == 0 then return { error = L('Get in your patrol car to print.') } end
+    event(inc, N('Citation printed'))
+    TriggerClientEvent('lwk_mdt:printed', src, inc.id)
+    return { ok = true }
 end
 
 -- "Write it up": the open incident, or the officer's latest draft.
@@ -1265,7 +1278,7 @@ end)
 AddEventHandler('playerDropped', function() Last911[source] = nil end)
 
 -- What only police can ask for (a medic's MDT has no vehicles, stats or police incidents).
-local POLICE_ONLY = { vehicle = true, owner = true, stats = true, attach = true, writeUp = true }
+local POLICE_ONLY = { vehicle = true, owner = true, stats = true, attach = true, writeUp = true, print = true }
 local function handler(src, name)
     if type(name) ~= 'string' or not H[name] or (POLICE_ONLY[name] and medic(src)) then return nil end
     if not name:find('^civ') and name ~= 'charges' and name ~= 'locale' and not on_service(src) then return nil end -- (off shift: the portal)

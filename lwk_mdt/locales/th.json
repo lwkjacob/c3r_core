@@ -446,6 +446,15 @@
     "Report": "รายงาน",
     "911 Call": "เหตุ 911",
     "Patient care": "การดูแลผู้ป่วย",
-    "Citation": "ใบสั่ง"
+    "Citation": "ใบสั่ง",
+    "Print Citation": "พิมพ์ใบสั่ง",
+    "Citation printed. Hand it to the driver.": "พิมพ์ใบสั่งแล้ว นำไปให้ผู้ขับขี่",
+    "Get in your patrol car to print.": "ขึ้นรถสายตรวจเพื่อพิมพ์",
+    "Hand over the citation": "ยื่นใบสั่ง",
+    "Press %s.": "กด %s",
+    "Hand over a printed citation (lwk_mdt)": "ยื่นใบสั่งที่พิมพ์แล้ว (lwk_mdt)",
+    "Only the citation for the stop you are on can be printed.": "พิมพ์ได้เฉพาะใบสั่งของการเรียกตรวจที่กำลังดำเนินอยู่",
+    "Save it as a citation with at least one charge first.": "บันทึกเป็นใบสั่งที่มีข้อหาอย่างน้อยหนึ่งข้อก่อน",
+    "Citation printed": "พิมพ์ใบสั่งแล้ว"
   }
 }
