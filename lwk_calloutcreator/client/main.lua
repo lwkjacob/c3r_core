@@ -252,6 +252,28 @@ RegisterNUICallback('hear', function(d, cb)
     cb({ ok = ok, why = ok and nil or 'lwk_control could not play it.' })
 end)
 
+-- Every spot set around where the player stands, in one go (the wizard's quick place, for testing): the first in front
+-- of them, the rest in a ring, each on the ground and facing the middle.
+RegisterNUICallback('around', function(d, cb)
+    local names = type(d.points) == 'table' and d.points or {}
+    if not names[1] then return cb({ ok = false, why = 'Nothing to place.' }) end
+    if IsPedInAnyVehicle(PlayerPedId(), false) then return cb({ ok = false, why = 'Get out of the vehicle first.' }) end
+    local me = PlayerPedId()
+    local c, heading = GetEntityCoords(me), GetEntityHeading(me)
+    local points, streets = {}, {}
+    for i, name in ipairs(names) do
+        local a = math.rad(heading + 90.0 + (i - 1) * (360.0 / #names))
+        local r = 4.0 + (i % 2) * 2.0
+        local x, y = c.x + math.cos(a) * r, c.y + math.sin(a) * r
+        local found, gz = GetGroundZFor_3dCoord(x, y, c.z + 2.0, false)
+        local z = found and gz + 1.0 or c.z
+        local face = (math.deg(math.atan(c.y - y, c.x - x)) - 90.0) % 360.0
+        points[name] = { x = x + 0.0, y = y + 0.0, z = z + 0.0, h = face + 0.0 }
+        streets[name] = street_at(vector3(x, y, z))
+    end
+    cb({ ok = true, location = { street = street_at(c), points = points, streets = streets } })
+end)
+
 -- Taken to a location's first point, to look at it (or place again from there).
 RegisterNUICallback('goto', function(d, cb)
     local p = d.at

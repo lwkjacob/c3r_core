@@ -109,7 +109,7 @@ function render() {
   const y = main.scrollTop;
   main.innerHTML = '';
   renderTop();
-  main.append(S.view === 'home' ? home() : editor());
+  main.append(S.view === 'home' ? home() : S.view === 'wizard' ? wizardView() : editor());
   main.scrollTop = y;
 }
 
@@ -340,7 +340,13 @@ function renderTop() {
   top.innerHTML = '';
   if (S.view === 'home') {
     top.append(h('div', {}, h('h1', {}, 'Callout Creator'), h('div', { class: 'sub' }, 'CODE3RESPONSE callouts, made without code')), h('div', { class: 'grow' }),
-      modeSwitch(), btn('Guide', guide), btn('New pack', () => packForm()), btn('Close', closeAll));
+      btn('New pack', () => packForm()), btn('Close', closeAll));
+    return;
+  }
+  if (S.view === 'wizard') {
+    top.append(...[icon('←', back, 'Back to the packs'),
+      h('div', { class: 'title' }, h('h1', {}, (S.w.name || '').trim() || 'New callout'), h('div', { class: 'sub' }, `Pack ${S.pack || S.res}${S.dirty ? ' · not saved' : ' · saved'}`)),
+      h('div', { class: 'grow' }), S.wstep !== 'start' ? btn('Save', () => wSave(), 'go') : null, btn('Close', closeAll)].filter(Boolean));
     return;
   }
   const d = S.doc;
@@ -363,7 +369,7 @@ function home() {
   for (const p of arr(L.packs)) {
     out.append(h('div', { class: 'card flat pack' },
       h('div', { class: 'head' }, h('div', { class: 't' }, h('b', {}, p.name), h('span', { class: 'muted' }, [p.version, p.author && 'by ' + p.author].filter(Boolean).join(' · '))),
-        btn('+ Callout', () => newCallout(p.id), 'small go'), btn('Edit', () => packForm(p), 'small'), btn('Export', () => exportPack(p), 'small', 'Write it out as a resource to share'),
+        btn('+ Callout', () => startWizard(p.id), 'small go'), btn('Edit', () => packForm(p), 'small'), btn('Export', () => exportPack(p), 'small', 'Write it out as a resource to share'),
         p.callouts.length ? null : icon('✕', () => dropPack(p), 'Delete the pack')),
       p.description ? h('p', { class: 'help pad' }, p.description) : null,
       arr(p.callouts).map((c) => h('div', { class: 'callout' }, h('div', { class: 't' }, h('b', {}, c.name), h('span', { class: 'muted mono' }, ' ' + c.id),
@@ -484,6 +490,14 @@ function newCallout(pack) {
 async function open(where) {
   try {
     const r = norm(await req('open', where));
+    if (r.doc && r.doc.wizard) { // (made with the wizard: back into it)
+      const w = wNorm(r.doc.wizard);
+      if (arr(r.doc.locations).length) w.where = arr(r.doc.locations); // (/c3rplace may have added some since)
+      Object.assign(S, { view: 'wizard', pack: where.pack || null, res: r.res || null, file: r.file || null, w, wid: r.doc.id, was: r.doc.id, wnew: false, wstep: 'review', wt: 0, doc: null, dirty: false });
+      render();
+      if (r.edited) toast('This file has been edited by hand since the creator saved it. Saving here will overwrite those changes.', true);
+      return;
+    }
     Object.assign(S, { view: 'edit', pack: where.pack || null, res: r.res || null, file: r.file || null, doc: norm(r.doc), was: r.doc.id, tab: 'callout', story: 0, stab: 'people', dirty: false });
     for (const k of ['reports', 'points', 'locations', 'qsets', 'card', 'stories']) S.doc[k] = arr(S.doc[k]);
     render();
@@ -528,7 +542,7 @@ async function testFrom(where) {
 }
 
 async function closeAll(keep) {
-  if (keep !== true && S.view === 'edit' && !(await guard())) return;
+  if (keep !== true && S.view !== 'home' && !(await guard())) return;
   post('close');
 }
 
@@ -1100,7 +1114,6 @@ window.addEventListener('message', (e) => {
   if (m.type === 'open') {
     app.hidden = false;
     if (S.view === 'home') refresh();
-    if (!store.get('guided')) guide();
   } else if (m.type === 'close') { app.hidden = true; closePop(); }
   else if (m.type === 'peek') {
     document.body.classList.add('peeking');
@@ -1143,6 +1156,7 @@ const MOCK = {
     if (name === 'preview') return { ok: !!(data.name || data.dict) };
     if (name === 'goto') return {};
     if (name === 'hear') return { ok: true };
+    if (name === 'around') return { ok: true, location: { street: 'Test St', points: Object.fromEntries(arr(data.points).map((p, i) => [p, { x: 100 + i * 2, y: 200, z: 30, h: 90 }])), streets: {} } };
     if (name === 'place') return { ok: true, location: { street: 'Test St', points: Object.fromEntries(arr(data.points).map((p, i) => [p.name, { x: 100 + i, y: 200, z: 30, h: 90 }])), streets: {} } };
     const r = data.req || {}, st = this.store;
     const pack = st.packs.find((p) => p.id === r.pack);
