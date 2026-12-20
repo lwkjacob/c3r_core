@@ -626,7 +626,7 @@ local function on_foot_mode(s)
     if not s or s.assist or s.foot or s == told_follow then return 'follow' end
     if s.felony and not s.pursuit and not all_held(s) and car and DoesEntityExist(car)
         and #(pos(car) - pos(PlayerPedId())) < Config.PaRange + 10.0 then return 'door' end
-    if s.stopped and not s.felony and not s.pursuit and not s.empty and not fled(s) and s.veh ~= 0 and DoesEntityExist(s.veh) then return 'window' end
+    if s.stopped and not s.felony and not s.pursuit and not s.empty and not s.towed and not fled(s) and s.veh ~= 0 and DoesEntityExist(s.veh) then return 'window' end
     return 'follow'
 end
 

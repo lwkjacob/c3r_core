@@ -879,18 +879,20 @@ function ACT.sobriety(s, o)
 end
 
 -- How: 'calm' (the default: hands behind the back), 'front' (calm, hands in front), 'hard' (grabbed and cuffed: no
--- chance to run), 'down' (on the ground, cuffed where they lie: no running from there either).
+-- chance to run), 'prone' (ordered face down on the ground first: they may still run), 'down' (on the ground, cuffed
+-- where they lie: no running from there either).
 local CUFF_LINES = {
     calm = 'Turn around for me and put your hands behind your back.',
     front = 'Hands out in front of you for me, wrists together.',
     hard = "Hands behind your back, now! Don't move!",
+    prone = 'Get down on the ground! Face down, hands behind your back.',
     down = 'Stay down. Hands behind your back.',
 }
 function ACT.cuff(s, o, arg)
     if o.cuffed then return end
     local how = CUFF_LINES[arg] and arg or 'calm'
     say(s, CUFF_LINES[how], 'officer')
-    if (how == 'calm' or how == 'front') and runs(s, o) then return end
+    if (how == 'calm' or how == 'front' or how == 'prone') and runs(s, o) then return end
     say(s, Dialogue.answer('cuff', o), o)
     o.cuffed, o.cuffed_by = true, Stats.officer(s.src)
     move(s, o, 'cuff', how)
@@ -920,12 +922,12 @@ function ACT.escort(s, o) -- held at the officer's side, or let go of
     if o.escorted then walk_with(s, o) else stand_there(s, o) end
 end
 local seat = custody('Watch your head.', 'seat', 'seat')
-local sit = custody('Sit down on the ground for me.', 'sit', 'sit')
+local sit = order('Sit down on the ground for me.', 'sit', 'sit') -- (cuffed or not)
 function ACT.seat(s, o) o.escorted, o.seated_by = nil, o.cuffed and s.src or nil seat(s, o) end
 local unseat = order('Step out for me.', 'unseat', 'unseat')
 function ACT.unseat(s, o) o.seated_by = nil unseat(s, o) end
 function ACT.sit(s, o) o.escorted = nil sit(s, o) end
-ACT.getup = custody('Alright, on your feet.', 'getup', 'getup')
+ACT.getup = order('Alright, on your feet.', 'getup', 'getup')
 
 -- ─── felony stop ──────────────────────────────────────────────────────────────
 -- High risk: everyone is ordered out one at a time from cover (PA range), walked back and put on their knees.
@@ -995,7 +997,13 @@ ACT.release = ending('release', "You're free to go. Drive safe.") -- (on foot, o
 function ACT.scram(s, o)
     say(s, 'Get out of here! Go on, beat it!', 'officer')
     local main = s.main or s
-    for _, p in pairs(main.occ) do if not p.seated_by then p.cuffed, p.escorted = nil, nil end end
+    for _, p in pairs(main.occ) do
+        if not p.seated_by then
+            local was = p.cuffed
+            p.cuffed, p.escorted = nil, nil
+            if was then Callouts.acted(s, p, 'uncuff', nil, p.facts) end -- (a callout's story: not under arrest any more, before it hears 'released')
+        end
+    end
     note(s, 'Told to get out of here')
     for _, src in ipairs(officers(s)) do TriggerClientEvent('c3r:stop:scram', src) end
     finish(main.src, main.outcome or 'released')

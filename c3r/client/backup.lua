@@ -431,6 +431,7 @@ function JOB.police(u)
                 take_from_stop(pr.net, s)
             end
             Custody[pr.net] = nil
+            OffGround(pr.ped)
             ClearPedTasksImmediately(pr.ped) -- out of the patrol car at once
             TaskWarpPedIntoVehicle(pr.ped, u.veh, seat) -- a warp, as the cuffed are seated elsewhere (TASKS.seat)
             SetEnableHandcuffs(pr.ped, true)

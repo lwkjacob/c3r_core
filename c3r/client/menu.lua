@@ -113,6 +113,7 @@ local function open_menu(s, o)
                      who = who(o), role = o.role, medic = not OnPatrol(), following = o.following == true, foot = s.foot == true,
                      out = o.out == true or not IsPedInAnyVehicle(o.ped, false), -- (on foot is out, whatever another game last said)
                      cuffed = o.cuffed == true, escorted = o.escorted == true, seated = o.seated ~= nil, sitting = o.sitting == true,
+                     prone = NetworkGetEntityIsNetworked(o.ped) and Entity(o.ped).state.c3r_prone == true, -- (face down in cuffs)
                      categories = s.categories, questions = o.questions or {}, tests = tests,
                      active = { police = BackupActive('police'), ambulance = BackupActive('ambulance'), cover = BackupActive('cover'),
                                 coroner = BackupActive('coroner'), taxi = BackupActive('taxi'), dot = BackupActive('dot') } })
@@ -170,6 +171,7 @@ RegisterCommand('+c3r_interact', function()
     if open or MedicalOpen() or AltHeld() then return end
     if LocalPlayer.state.c3rKeyE then return end -- (an add-on's own E is in reach: lwk_scene's pick up)
     if CalloutPlacing and CalloutPlacing() then return end -- (/c3rplace: E sets a point)
+    if SeatAtDoor() then return end -- a prisoner waiting to be put in: this back door (client/stop.lua)
     if CalloutInspect and CalloutInspect() then return end -- evidence on a call, right beside you (client/callouts.lua)
     if EmsInteract and EmsInteract() then return end -- a medic's bag, stretcher and handover (client/ems.lua)
     if PaAim() then return end -- gun on someone: the PA's orders (client/pa.lua)
@@ -204,7 +206,7 @@ end, false)
 RegisterCommand('-c3r_interact', function() end, false)
 RegisterKeyMapping('+c3r_interact', L('Traffic stop: talk to someone in the car (c3r)'), 'keyboard', Config.InteractKey)
 
--- The hint (and, while picking, the marker and the arrow keys), every frame while in reach.
+-- The hint (and, while picking, the badge and the arrow keys), every frame while in reach.
 CreateThread(function()
     local shown, sent_at, contact, scan_at, down = false, 0, nil, 0, nil
     local last = {} -- (what the page was last told: only send again when it moves or changes)
@@ -218,7 +220,8 @@ CreateThread(function()
             contact = free and nearest_contact(s) or nil
         end
         if browsing and browsing.free and (s or not contact) then browsing = nil end -- (a stop started, or walked off from them)
-        if not open and not down_open and not AltHeld() and ((s and in_reach(s)) or (free and contact) or down) then
+        if not open and not down_open and not AltHeld() and not AtSeatDoor() and not CluePrompt -- (at a back door, or evidence: E is for that)
+            and ((s and in_reach(s)) or (free and contact) or down) then
             if browsing then
                 for _, c in ipairs({ 174, 175, 176, 177, 191, 201 }) do DisableControlAction(0, c, true) end
                 local n = #browsing.list
@@ -237,8 +240,7 @@ CreateThread(function()
                     browsing = nil
                 elseif DoesEntityExist(o.ped) then
                     local h = GetPedBoneCoords(o.ped, HEAD, 0.0, 0.0, 0.0)
-                    DrawMarker(2, h.x, h.y, h.z + 0.45, 0.0, 0.0, 0.0, 180.0, 0.0, 0.0, 0.22, 0.22, 0.18, 240, 176, 64, 220,
-                        true, true, 2, false, nil, nil, false)
+                    Badge(o.ped, 'pick', h + vector3(0.0, 0.0, 0.55))
                 end
             end
             -- beside the officer, a little above the shoulder

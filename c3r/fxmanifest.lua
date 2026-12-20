@@ -47,6 +47,7 @@ server_scripts {
 client_scripts {
     'client/main.lua',
     'client/ui.lua',
+    'client/badge.lua',
     'client/stop.lua',
     'client/menu.lua',
     'client/radial.lua',
@@ -62,11 +63,14 @@ client_scripts {
 }
 
 -- stream/: c3r_gurney (the ambulance stretcher, c3r/models/build_gurney.py), the handcuffs on a prisoner's wrists
--- (c3r_cuffs_back / _front, and _f for women, c3r/models/build_cuffs.py), and the custom@ animations
+-- (c3r_cuffs_back / _front / _prone, and _f for women, c3r/models/build_cuffs.py), and the custom@ / c3r@ animations
+-- (c3r@prone: face down in cuffs, c3r/models/anim_prone.py)
 data_file 'DLC_ITYP_REQUEST' 'stream/c3r_gurney.ytyp'
 data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_back.ytyp'
 data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_front.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_prone.ytyp'
 data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_back_f.ytyp'
 data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_front_f.ytyp'
+data_file 'DLC_ITYP_REQUEST' 'stream/c3r_cuffs_prone_f.ytyp'
 
-files { 'nui/index.html', 'nui/img/code3response.png', 'nui/voice/*.ogg', 'config/locales/*.json' }
+files { 'nui/index.html', 'nui/img/code3response.png', 'nui/img/badge/*.png', 'nui/voice/*.ogg', 'config/locales/*.json' }

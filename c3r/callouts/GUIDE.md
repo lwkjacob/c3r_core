@@ -224,7 +224,7 @@ c:clue('car', { on = 'car', label = 'His car', hidden = true, text = 'A crack ac
 - `drag = true`: once inspected, **E** picks the prop up and **E** lets it go, and `dragged` fires.
 - `spikes = 6.0`: any car driven within that many metres loses its tyres, until `c:clear`.
 - A clue sits on a point (`at`) or on a car (`on`).
-- With a `prop`, an object lies there. Until it's looked at, an amber arrow hangs over it (or over the car it's on).
+- With a `prop`, an object lies there. Until it's looked at, an amber magnifier badge hangs over it (or over the car it's on).
 - `hidden = true` keeps it out of reach until `c:reveal(id)`.
 - The first look puts the text on every unit's MDT.
 

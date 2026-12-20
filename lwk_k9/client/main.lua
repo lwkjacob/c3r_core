@@ -293,7 +293,7 @@ local function point()
         end
         if best then
             local c = GetEntityCoords(best)
-            DrawMarker(0, c.x, c.y, c.z + 1.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.3, 0.3, 255, 90, 80, 220, true, true, 2, false, nil, nil, false)
+            pcall(function() exports.c3r:badge('k9:' .. best, 'bite', c.x, c.y, c.z + 1.2) end) -- (an older c3r has no badges)
             if IsDisabledControlJustPressed(0, 24) then chosen = best break end
         end
         Wait(0)

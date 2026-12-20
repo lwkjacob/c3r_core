@@ -836,7 +836,11 @@ function Assisting(s)
     CreateThread(function() body(s) end)
 end
 
--- Someone on foot: they stop where they are and face the officer, and the menu opens on them.
+-- Sat on the ground (the Sit down order, see sit_down).
+local SIT = { 'amb@world_human_picnic@male@base', 'base' } -- UNVERIFIED: the picnic scenario's sitting loop
+local function sat(ped) return IsEntityPlayingAnim(ped, SIT[1], SIT[2], 3) end
+
+-- Someone on foot: they stop where they are and face the officer (sat down earlier: they stay sat), and the menu opens on them.
 local function start_foot(people, hint, categories)
     local p = type(people) == 'table' and people[1]
     local ped = p and NetToPed(p.net) or 0
@@ -856,7 +860,7 @@ local function start_foot(people, hint, categories)
         if cuff_now then -- (down: cuffed where they lie, not stood up for a chat)
             return TriggerServerEvent('c3r:stop:act', 'cuff', 'down', p.net)
         end
-        TriggerEvent('c3r:stop:task', hint.order or 'stay', p.net) -- (order: told from a distance, they do that instead)
+        TriggerEvent('c3r:stop:task', hint.order or sat(ped) and 'sit' or 'stay', p.net) -- (order: told from a distance, they do that instead)
         if not hint.order then OpenMenuFor(p.net) end
     end)
     CreateThread(function() watch(s) end)
@@ -1024,26 +1028,48 @@ local function cuffed_idle(ped, style)
     if load_dict(a[1]) then TaskPlayAnim(ped, a[1], a[2], 8.0, -8.0, -1, 49, 0.0, false, false, false) end
 end
 
--- Sat on the ground, the cuffed idle on top (upper body) so the hands stay cuffed.
-local SIT = { 'amb@world_human_picnic@male@base', 'base' } -- UNVERIFIED: the picnic scenario's sitting loop
-local function sit_down(ped)
+-- Sat on the ground; in cuffs, the cuffed idle on top (upper body) so the hands stay cuffed.
+local function sit_down(o)
     if not load_dict(SIT[1]) then return end
-    TaskPlayAnim(ped, SIT[1], SIT[2], 4.0, -4.0, -1, 1, 0.0, false, false, false)
-    cuffed_idle(ped)
+    TaskPlayAnim(o.ped, SIT[1], SIT[2], 4.0, -4.0, -1, 1, 0.0, false, false, false)
+    if o.cuffed then cuffed_idle(o.ped) end
 end
 
--- Cuffed where they lay (hurt, or tased): face down, the cuffed idle on top so the hands stay behind the back.
-local PRONE = { 'amb@world_human_sunbathe@male@front@base', 'base' } -- UNVERIFIED: the sunbathing scenario's face-down loop
+-- GTA's peds come on two skeletons: every man, the online characters and two women on one, 18 cm from collarbone to
+-- shoulder; the other women on a shorter one, 14 cm (SKEL_R_Clavicle to SKEL_R_UpperArm).
+local function short_skeleton(ped)
+    return #(GetPedBoneCoords(ped, 10706, 0.0, 0.0, 0.0) - GetPedBoneCoords(ped, 40269, 0.0, 0.0, 0.0)) < 0.16
+end
+
+-- Cuffed where they lay (hurt, or tased): face down, hands cuffed on the low back, the whole body one still loop
+-- (stream/c3r@prone.ycd, c3r/models/anim_prone.py; _f for the shorter skeleton, whose wrists sit closer).
+local PRONE = { 'c3r@prone', 'cuffed_back', 'cuffed_back_f' }
+local function prone_clip(ped) return PRONE[short_skeleton(ped) and 3 or 2] end
 local function lie_cuffed(ped)
     if not load_dict(PRONE[1]) then return end
-    TaskPlayAnim(ped, PRONE[1], PRONE[2], 4.0, -4.0, -1, 1, 0.0, false, false, false)
-    cuffed_idle(ped)
+    TaskPlayAnim(ped, PRONE[1], prone_clip(ped), 4.0, -4.0, -1, 1, 0.0, false, false, false)
 end
 local function on_ground(ped) return IsPedRagdoll(ped) or IsPedInWrithe(ped) or IsPedInjured(ped) or IsDowned(ped) end
 -- (on the ped itself, a state bag: whichever officer's game has them next knows they're lying there)
 local function prone(ped) return NetworkGetEntityIsNetworked(ped) and Entity(ped).state.c3r_prone == true end
+-- Face down they stay put: walked into, they'd be shoved off the clip and stand a moment before it lays them back down.
+-- (frozen, no ragdoll, deaf to the bump; the game that holds them re-pins them, see the loop)
+local function pin_prone(ped, on)
+    FreezeEntityPosition(ped, on)
+    SetPedCanRagdoll(ped, not on)
+    SetPedCanRagdollFromPlayerImpact(ped, not on)
+    if on then SetBlockingOfNonTemporaryEvents(ped, true) end
+end
 local function set_prone(ped, on)
+    pin_prone(ped, on)
     if NetworkGetEntityIsNetworked(ped) and prone(ped) ~= on then Entity(ped).state:set('c3r_prone', on or nil, true) end
+end
+-- Up off the ground, if they're face down in cuffs: before any order, and whichever way they leave the stop (let go,
+-- told to run, into the transport van: client/backup.lua). Left pinned, they'd be frozen there for good.
+function OffGround(ped)
+    if not prone(ped) then return end
+    set_prone(ped, false)
+    ClearPedTasksImmediately(ped)
 end
 
 -- Stood still and facing the officer once a task is done with them.
@@ -1140,26 +1166,70 @@ local function calm_cuff(s, o, mine, me, style)
     o.anchor = GetEntityCoords(o.ped)
 end
 
--- how: 'calm' | 'front' | 'hard' (server/stops.lua ACT.cuff). Someone on the ground is cuffed where they lie.
+-- Ordered down: they turn their back to the officer, kneel, and go flat on their front, hands behind them.
+local function lie_down(o, me)
+    if not load_dict('random@arrests@busted') or not load_dict(PRONE[1]) then return end
+    ClearPedTasks(o.ped)
+    SetEntityHeading(o.ped, GetEntityHeading(me))
+    TaskPlayAnim(o.ped, 'random@arrests@busted', 'enter', 4.0, -4.0, -1, 2, 0.0, false, false, false)
+    Wait(math.max(500, math.floor(GetAnimDuration('random@arrests@busted', 'enter') * 1000) - 100))
+    TaskPlayAnim(o.ped, PRONE[1], prone_clip(o.ped), 1.0, -4.0, -1, 1, 0.0, false, false, false) -- (slow blend: lowers them)
+    Wait(1500)
+end
+
+-- The officer's own prone cuffing (stream/c3r@prone_cuff.ycd, built against c3r@prone): kneels at their right hip
+-- facing across them, a hand on their low back, cuffs the near wrist then the far, and gets up. The cuffs close at `at` ms.
+-- One clip per pair of bodies: cuff (a man cuffing a man), cuff_mf (a man, a woman), cuff_fm, cuff_ff; all from the same spot.
+local PRONE_CUFF = { dict = 'c3r@prone_cuff', x = 0.36, y = 0.18, at = 3067, len = 7100 }
+local function prone_cuff_clip(me, ped)
+    local a, b = short_skeleton(me) and 'f' or 'm', short_skeleton(ped) and 'f' or 'm'
+    return a .. b == 'mm' and 'cuff' or 'cuff_' .. a .. b
+end
+local function kneel_to_cuff(o, me)
+    local p = GetOffsetFromEntityInWorldCoords(o.ped, PRONE_CUFF.x, PRONE_CUFF.y, 0.0)
+    local h = GetEntityHeading(o.ped) + 90.0
+    local untl = GetGameTimer() + 5000 + PRONE_CUFF.len + 500
+    CreateThread(function() -- (he walks up to them and kneels half over them: no bumping them)
+        while GetGameTimer() < untl do SetEntityNoCollisionEntity(me, o.ped, true) Wait(0) end
+    end)
+    TaskGoStraightToCoord(me, p.x, p.y, p.z, 1.0, 5000, h, 0.2)
+    local t = GetGameTimer() + 5000
+    while GetGameTimer() < t and #(GetEntityCoords(me).xy - p.xy) > 0.3 do Wait(100) end
+    if not load_dict(PRONE_CUFF.dict) then return false end
+    SetEntityCoordsNoOffset(me, p.x, p.y, GetEntityCoords(me).z, false, false, false) -- (exactly where it was built for)
+    SetEntityHeading(me, h)
+    TaskPlayAnim(me, PRONE_CUFF.dict, prone_cuff_clip(me, o.ped), 4.0, -2.0, -1, 0, 0.0, false, false, false)
+    Wait(PRONE_CUFF.at)
+    return true
+end
+
+-- how: 'calm' | 'front' | 'hard' | 'prone' (server/stops.lua ACT.cuff). Someone on the ground is cuffed where they lie;
+-- 'prone' orders them down onto it first.
 function TASKS.cuff(s, o, mine, how)
     if IsPedInAnyVehicle(o.ped, false) then return end
     local me = doer('cuff', o.net)
     o.following = false
-    if on_ground(o.ped) then -- down: the officer kneels and cuffs them where they lie
+    local ordered = how == 'prone' and not on_ground(o.ped)
+    if ordered then
+        lie_down(o, me)
+        if not current(s, o, mine) then return end
+    end
+    if ordered or on_ground(o.ped) then -- down: the officer kneels and cuffs them where they lie
         Patients[o.ped] = nil -- (a prisoner now, not first aid's to hold, whoever's game held them)
         FreezeEntityPosition(o.ped, false)
-        TaskTurnPedToFaceEntity(me, o.ped, 800)
-        Wait(800)
-        TaskStartScenarioInPlace(me, 'CODE_HUMAN_MEDIC_KNEEL', 0, true)
-        Wait(3000)
-        ClearPedTasks(me)
-        if not current(s, o, mine) then return end -- (told something else meanwhile: that wins)
-        ClearPedTasksImmediately(o.ped) -- (out of the ragdoll or writhe; hurt badly enough, they'd only go down again)
+        if not ordered then -- (out of the ragdoll or writhe and face down; hurt badly enough, they'd only go down again)
+            ClearPedTasksImmediately(o.ped)
+            lie_cuffed(o.ped)
+        end
         if GetEntityHealth(o.ped) < 150 then SetEntityHealth(o.ped, 150) end
-        o.cuffed, o.anchor = true, nil
         set_prone(o.ped, true)
+        local played = kneel_to_cuff(o, me)
+        if not current(s, o, mine) then return ClearPedTasks(me) end -- (told something else meanwhile: that wins)
+        o.cuffed, o.anchor = true, nil
         Cuffs(o.ped, 'back')
-        return lie_cuffed(o.ped)
+        lie_cuffed(o.ped)
+        if played then Wait(PRONE_CUFF.len - PRONE_CUFF.at) end -- (let him get up before anything else tasks him)
+        return
     end
     if how ~= 'hard' then return calm_cuff(s, o, mine, me, how == 'front' and 'front' or 'back') end
     if not load_dict('mp_arrest_paired') then return end
@@ -1356,7 +1426,9 @@ end
 -- shoulder; the other women on a shorter one, 14 cm, whose cuffed wrists sit 7 cm closer together (the _f pair).
 local CUFF_PROP = { bone = 57005, -- SKEL_R_Hand
                     back = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, model = GetHashKey('c3r_cuffs_back'), model_f = GetHashKey('c3r_cuffs_back_f') },
-                    front = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, model = GetHashKey('c3r_cuffs_front'), model_f = GetHashKey('c3r_cuffs_front_f') } }
+                    front = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, model = GetHashKey('c3r_cuffs_front'), model_f = GetHashKey('c3r_cuffs_front_f') },
+                    -- (behind the back, face down: the wrists sit apart, hands flat, so a pair made round c3r@prone)
+                    prone = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, model = GetHashKey('c3r_cuffs_prone'), model_f = GetHashKey('c3r_cuffs_prone_f') } }
 local worn = {} -- [ped] = { prop, style }
 local function attach(prop, ped, style)
     local t = CUFF_PROP[style] or CUFF_PROP.back
@@ -1365,8 +1437,7 @@ local function attach(prop, ped, style)
 end
 local function put_on(ped, style)
     local t = CUFF_PROP[style] or CUFF_PROP.back
-    local short = #(GetPedBoneCoords(ped, 10706, 0.0, 0.0, 0.0) - GetPedBoneCoords(ped, 40269, 0.0, 0.0, 0.0)) < 0.16
-    local model = short and t.model_f or t.model -- (SKEL_R_Clavicle to SKEL_R_UpperArm)
+    local model = short_skeleton(ped) and t.model_f or t.model
     if not HasModelLoaded(model) then RequestModel(model) return nil end -- (on the next pass)
     local at = GetEntityCoords(ped)
     local prop = CreateObject(model, at.x, at.y, at.z, false, false, false)
@@ -1384,6 +1455,7 @@ CreateThread(function()
         local on = {}
         for _, ped in ipairs(GetGamePool('CPed')) do
             local style = NetworkGetEntityIsNetworked(ped) and Entity(ped).state.c3r_cuffs
+            if style == 'back' and prone(ped) then style = 'prone' end
             if style then
                 on[ped] = true
                 if worn[ped] and worn[ped].style ~= style then take_off(ped) end
@@ -1464,33 +1536,106 @@ local function patrol_car(s, me)
     return car
 end
 
-function TASKS.seat(s, o)
+-- The back doors: the seat behind each, its door index and bone.
+local BACK = { { seat = 1, door = 2, bone = 'door_dside_r' }, { seat = 2, door = 3, bone = 'door_pside_r' } }
+local boarding -- { car, at = the back door the officer opened with the key }: a prisoner waiting to be put in
+
+local shut -- { car, d }: the back door left open behind a prisoner, the officer's to close
+
+local function near_door(car, d, me)
+    local bone = GetEntityBoneIndexByName(car, d.bone)
+    return bone ~= -1 and #(GetWorldPositionOfEntityBone(car, bone) - me) < 1.6
+end
+
+-- The back door the officer's at, if the interact key there is for it: the one left open behind a prisoner ('shut'),
+-- or a free one of the car a prisoner's waiting for ('open'). While true, the menu's talk hint stays off.
+function AtSeatDoor()
+    local me = GetEntityCoords(PlayerPedId())
+    local c = shut
+    if c and not (DoesEntityExist(c.car) and GetVehicleDoorAngleRatio(c.car, c.d.door) > 0.1) then shut, c = nil, nil end -- (closed already)
+    if c and near_door(c.car, c.d, me) then return 'shut', c.d end
+    local b = boarding
+    if not b or not DoesEntityExist(b.car) then return nil end
+    for _, d in ipairs(BACK) do
+        if IsVehicleSeatFree(b.car, d.seat) and near_door(b.car, d, me) then return 'open', d end
+    end
+end
+
+-- The interact key at one of those doors (client/menu.lua asks first).
+function SeatAtDoor()
+    local what, d = AtSeatDoor()
+    if what == 'shut' then
+        local car = shut.car
+        shut = nil
+        CreateThread(function() if control(car) then SetVehicleDoorShut(car, d.door, false) end end)
+    elseif what == 'open' then
+        boarding.at = d
+    end
+    return what ~= nil
+end
+
+-- Put in car: the officer opens a back door (the interact key beside it), then they walk to it and get in. A partner
+-- opens it themself.
+function TASKS.seat(s, o, mine)
     local me = doer('seat', o.net)
     local car = patrol_car(s, me)
-    local seat = car and ((IsVehicleSeatFree(car, 1) and 1) or (IsVehicleSeatFree(car, 2) and 2))
-    if not seat then
+    local free = car and ((IsVehicleSeatFree(car, 1) and BACK[1]) or (IsVehicleSeatFree(car, 2) and BACK[2]))
+    if not free then
         return Prompt('mode', 'info', L('No room'), L('Get an emergency vehicle within 15 m, with a free back seat.'), 4000)
     end
     if o.escorted then DetachEntity(o.ped, true, false) end
     o.escorted = false
-    TaskWarpPedIntoVehicle(o.ped, car, seat) -- a warp: walking them there drops the cuffs
+    local d = me ~= PlayerPedId() and free
+    if not d then
+        o.anchor = GetEntityCoords(o.ped) -- (stood where they are while the officer gets the door)
+        local b = { car = car }
+        boarding = b
+        Prompt('custody', 'info', L('Open the back door'), L('Go to your car and press %s at a back door.'):format(KeyName('+c3r_interact', 'E')), 120000)
+        local deadline = GetGameTimer() + 120000
+        while not d and current(s, o, mine) and boarding == b and GetGameTimer() < deadline and DoesEntityExist(car) do
+            Wait(100)
+            d = b.at
+            for _, x in ipairs(BACK) do -- (or opened some other way)
+                if not d and IsVehicleSeatFree(car, x.seat) and GetVehicleDoorAngleRatio(car, x.door) > 0.3 then d = x end
+            end
+        end
+        if boarding == b then boarding = nil end
+        if not d then return ClearPrompt('custody') end
+    end
+    if GetVehicleDoorAngleRatio(car, d.door) < 0.3 and control(car) then SetVehicleDoorOpen(car, d.door, false, false) end
+    o.anchor = nil
+    -- walked to the door with the cuffed pose on top (the get-in move alone drops it), then the last step in
+    local bone = GetEntityBoneIndexByName(car, d.bone)
+    local door = bone ~= -1 and GetWorldPositionOfEntityBone(car, bone) or GetEntityCoords(car)
+    TaskFollowNavMeshToCoord(o.ped, door.x, door.y, door.z, 1.0, 15000, 1.0, 0, 40000.0)
+    cuffed_idle(o.ped)
+    wait_until(15000, function() return not current(s, o, mine) or #(GetEntityCoords(o.ped) - door) < 1.5 end)
+    if not current(s, o, mine) then return end
+    TaskEnterVehicle(o.ped, car, 5000, d.seat, 1.0, 1, 0)
+    wait_until(5000, function() return not current(s, o, mine) or IsPedInVehicle(o.ped, car, false) end)
+    if not current(s, o, mine) then return end
+    if not IsPedInVehicle(o.ped, car, false) then TaskWarpPedIntoVehicle(o.ped, car, d.seat) end -- (stuck: in anyway)
+    ClearPedSecondaryTask(o.ped) -- (the cuffed pose walked in with them: left on, it blocks the one played when they're taken out)
+    shut = { car = car, d = d } -- (left open: the officer shuts it, the interact key at the door)
     o.seated, Custody[o.net] = car, { ped = o.ped, car = car }
     local st = nearest_station(GetEntityCoords(car))
     if st then SetNewWaypoint(st.x, st.y) end
     Prompt('custody', 'info', L('Prisoner in custody'),
         L('Drive to a police station and stop in the blue circle to book them in. Waypoint set: %s.'):format(st and st.name or L('none')), 9000)
+    Prompt('door', 'info', L('Close the door'), L('Press %s at the door.'):format(KeyName('+c3r_interact', 'E')), 6000)
 end
 
 function TASKS.sit(s, o)
-    if not o.cuffed or IsPedInAnyVehicle(o.ped, false) then return end
+    if IsPedInAnyVehicle(o.ped, false) then return end
     if o.escorted then DetachEntity(o.ped, true, false) end
-    o.escorted, o.sitting = false, true
+    o.escorted, o.following, o.sitting = false, false, true
+    if sat(o.ped) then return end
     ClearPedTasks(o.ped)
-    o.anchor = GetEntityCoords(o.ped)
-    sit_down(o.ped)
+    sit_down(o)
 end
 
-function TASKS.getup(s, o)
+function TASKS.getup(s, o, mine)
+    if not o.cuffed then return settle(s, o, mine) end
     o.anchor = GetEntityCoords(o.ped) -- (run_task has already stood them up)
     cuffed_idle(o.ped)
 end
@@ -1513,6 +1658,7 @@ function TASKS.unseat(s, o, mine)
     end
     if current(s, o, mine) and o.cuffed then
         o.anchor = GetEntityCoords(o.ped)
+        ClearPedSecondaryTask(o.ped) -- (a pose still on from before, hidden by the seat, would block this one)
         cuffed_idle(o.ped)
     else
         settle(s, o, mine)
@@ -1805,10 +1951,7 @@ local function run_task(name, net, arg)
     o.task, o.doing, o.anchor = mine, name, nil
     CreateThread(function()
         if not control(o.ped) then return log('task %s: no control of the %s', name, o.role) end
-        if name ~= 'cuff' and prone(o.ped) then -- face down in cuffs: up off the ground first
-            set_prone(o.ped, false)
-            ClearPedTasksImmediately(o.ped)
-        end
+        if name ~= 'cuff' then OffGround(o.ped) end
         run(s, o, mine, arg)
     end)
 end
@@ -1941,9 +2084,11 @@ body = function(s)
                         rest(o)
                     end
                 end
-                if o.cuffed then
-                    if o.sitting and not IsEntityPlayingAnim(ped, SIT[1], SIT[2], 3) then sit_down(ped)
-                    elseif prone(ped) and not IsEntityPlayingAnim(ped, PRONE[1], PRONE[2], 3) then lie_cuffed(ped)
+                if o.sitting and not sat(ped) then sit_down(o) -- (cuffed or not)
+                elseif o.cuffed then
+                    if prone(ped) then
+                        pin_prone(ped, true)
+                        if not IsEntityPlayingAnim(ped, PRONE[1], prone_clip(ped), 3) then lie_cuffed(ped) end
                     elseif not IsEntityPlayingAnim(ped, cuffed_anim(ped)[1], cuffed_anim(ped)[2], 3) then cuffed_idle(ped) end
                 elseif o.out and not o.fleeing and not o.felony then
                     if WALKS[o.look] and not o.walk then
@@ -2130,13 +2275,14 @@ local function free_ped(net, o)
     if o.callout then
         if o.walk then ResetPedMovementClipset(o.ped, 0.0) end
         TaskClearLookAt(o.ped)
-        if o.cuffed and not o.seated then cuffed_idle(o.ped) end -- (left standing in cuffs: hands stay cuffed)
+        if o.cuffed and not o.seated and not prone(o.ped) then cuffed_idle(o.ped) end -- (left standing in cuffs: hands stay cuffed)
         SetPedKeepTask(o.ped, o.cuffed == true)
         -- in cuffs (in the back of the car, or left standing): still this officer's prisoner, on this game. Handed to
         -- another game, they'd lose the cuffs (that game never put them on) and this officer could reach them no more.
         return SetNetworkIdCanMigrate(net, not (o.cuffed or Custody[net]))
     end
     if o.felony then DropFelonyPose(o) end
+    OffGround(o.ped)
     if o.cuffed then
         if o.escorted then DetachEntity(o.ped, true, false) end
         local a = cuffed_anim(o.ped)
@@ -2176,6 +2322,7 @@ end
 -- Out of the car (if they're in it) and away on foot.
 local function walk_off(o)
     if o.callout or not control(o.ped) then return end -- (the call says what they do next)
+    OffGround(o.ped)
     if IsPedInAnyVehicle(o.ped, false) then
         TaskLeaveVehicle(o.ped, GetVehiclePedIsIn(o.ped, false), 0)
         wait_until(5000, function() return not IsPedInAnyVehicle(o.ped, false) end)
@@ -2232,6 +2379,7 @@ local function scram(s)
             if o.felony then DropFelonyPose(o) end
             if o.escorted then DetachEntity(o.ped, true, false) end
             Cuffs(o.ped, nil)
+            OffGround(o.ped)
             ClearPedTasks(o.ped) -- (the cuffed idle, sitting, hands up)
             o.cuffed, o.escorted, o.felony, o.callout, o.task = false, false, nil, nil, nil -- (free_ped: let go, not kept)
             if IsPedInAnyVehicle(o.ped, false) then TaskLeaveVehicle(o.ped, GetVehiclePedIsIn(o.ped, false), 256) end
@@ -2462,8 +2610,8 @@ local function animate(l)
         if not ped or not DoesEntityExist(ped) or IsEntityDead(ped) then return end
         if load_dict('mp_facial') then PlayFacialAnim(ped, 'mic_chatter', 'mp_facial') end
         if IsPedInAnyVehicle(ped, false) or (officer and clipboard) then return end
-        -- (not someone in cuffs or being cuffed; not the officer mid-cuffing, kneeling, or holding someone by the cuffs)
-        if o and (o.doing == 'handsup' or o.doing == 'cuff' or o.doing == 'uncuff' or o.cuffed or o.fleeing or o.felony) then return end
+        -- (not someone in cuffs or being cuffed, or sat on the ground: the gestures are standing ones; not the officer mid-cuffing, kneeling, or holding someone by the cuffs)
+        if o and (o.doing == 'handsup' or o.doing == 'cuff' or o.doing == 'uncuff' or o.cuffed or o.sitting or o.fleeing or o.felony) then return end
         if officer and (IsPedUsingAnyScenario(ped) or gripping[ped] or IsEntityPlayingAnim(ped, 'mp_arresting', 'a_uncuff', 3)
             or IsEntityPlayingAnim(ped, 'mp_arrest_paired', 'cop_p2_back_left', 3)) then return end
         local dict = is_male(ped) and 'gestures@m@standing@casual' or 'gestures@f@standing@casual'

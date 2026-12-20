@@ -56,6 +56,19 @@
         @keyframes prompt-out { to { opacity: 0; transform: translateY(-6px) scale(.98); } }
         @keyframes pulse { 50% { opacity: .5; } }
 
+        /* ── evidence beside the officer: its badge (client/badge.lua), opened up: dark, an amber edge, an amber key. Sized
+              with the screen, as the badge is ── */
+        #clue { display: flex; align-items: center; border: 2px solid var(--accent); border-radius: 999px; background: rgba(16, 21, 29, .88);
+                 color: #fff; text-shadow: var(--ink); white-space: nowrap; pointer-events: none; }
+        #clue .kbd { background: var(--accent); border: 0; box-shadow: none; color: #10151d; text-shadow: none; }
+        #clue { position: fixed; left: 0; top: 0; opacity: 0; transition: opacity .16s; will-change: transform; }
+        #clue.show { opacity: 1; }
+        #clue svg { flex: none; height: 100%; aspect-ratio: 1; padding: .56em; stroke: var(--accent); stroke-width: 3.6; }
+        #clue .more { display: flex; align-items: center; gap: .55em; flex: none; width: 0; overflow: hidden; transition: width .24s var(--ease); }
+        #clue .kbd { flex: none; min-width: 1.75em; height: 1.75em; padding: 0 .4em; border-radius: 999px; font-size: 1em; }
+        #clue .label { flex: none; padding-right: 1em; }
+        #clue b { color: var(--accent); font-weight: 700; }
+
         /* ── the hint beside the officer: a glass pill ───────────────────────────────── */
         #hint { position: fixed; display: flex; align-items: center; gap: 9px; padding: 6px 14px 6px 6px; border-radius: 999px;
                 font-size: 13.5px; font-weight: 500; white-space: nowrap;
@@ -538,6 +551,7 @@
 <div id="sub" aria-live="polite"><span class="who"></span><span class="line"></span></div>
 
 <div id="hint" class="glass" role="status"></div>
+<div id="clue" role="status"></div>
 
 <aside id="callout" aria-live="polite">
     <section id="co-offer" class="glass" aria-label="Callout offered">
@@ -1013,6 +1027,38 @@
                    <span class="sep"></span><span class="kbd wide">Enter</span><span>${esc(tr('Talk'))}</span>`
                 : `<span class="kbd">${esc(d.key)}</span><span>${esc(tr('Interact with the person nearby'))}</span>`;
         }
+        el.classList.add('show');
+    }
+
+    // ── evidence beside the officer ─────────────────────────────────────────────
+    let clueText = null, clueWidth = 0;
+    function clue(d) {
+        const el = $('clue');
+        if (!d.show) {
+            el.classList.remove('show');
+            if (clueText) el.querySelector('.more').style.width = '0'; // (closes back into the badge)
+            clueText = null;
+            return;
+        }
+        const text = `${d.key}|${d.action}|${d.label}|${d.drag}`;
+        if (text !== clueText) {
+            const fresh = clueText === null;
+            clueText = text;
+            const high = 2 * Math.round(Math.max(17, innerHeight * .0175)); // (as tall as the badge; even sizes and whole pixels: no blur)
+            el.style.height = `${high}px`;
+            el.style.fontSize = `${high / 2.7}px`;
+            el.innerHTML = `${RAD_ICONS[d.drag ? 'drag' : 'search']}<span class="more"><span class="kbd">${esc(d.key)}</span>
+                <span class="label"><b>${esc(d.action)}</b> ${esc(d.label)}</span></span>`;
+            const more = el.querySelector('.more'), wide = 2 * Math.ceil(more.scrollWidth / 2);
+            if (!fresh) more.style.transition = 'none';
+            else void more.offsetWidth; // (opens from shut)
+            more.style.width = `${wide}px`;
+            clueWidth = high + wide;
+        }
+        // over it, and kept on the screen: something tall or right at your feet can be out of view this close
+        const w = clueWidth / 2 + 14, h = el.offsetHeight / 2 + 14;
+        const x = Math.min(innerWidth - w, Math.max(w, d.x * innerWidth)), y = Math.min(innerHeight - h, Math.max(h, d.y * innerHeight));
+        el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
         el.classList.add('show');
     }
 
@@ -1582,6 +1628,7 @@
     const PERSON = (x) => `<circle cx="${x}" cy="9" r="3.2"/><path d="M${x} 14v11l-3 10M${x} 25l3 10"/>`;
     const RAD_ICONS = {
         search: radSvg('<circle cx="17" cy="17" r="10"/><path d="M24.5 24.5 35 35"/>'),
+        drag: radSvg(HAND),
         tow: radSvg('<path d="M3 27V17h11l4 5h7v5"/><path d="M14 17v-5h-4l-3 5"/><path d="M25 22 33 9"/><path d="M33 9v8a2.5 2.5 0 1 1-3 2.4"/><circle cx="9" cy="28.5" r="3"/><circle cx="22" cy="28.5" r="3"/><path d="M12 28.5h7"/>'),
         out: radSvg('<path d="M17 6H8v28h9"/><path d="M17 6l9 3v22l-9 3z"/><path d="M27 20h10M33 16l4 4-4 4"/>'),
         in: radSvg('<path d="M17 6H8v28h9"/><path d="M17 6l9 3v22l-9 3z"/><path d="M37 20H27M31 16l-4 4 4 4"/>'),
@@ -1687,6 +1734,9 @@
             cuffed ? null : s.following ? { label: tr('Stay here'), icon: 'hand', action: 'stay', desc: tr('Stop them following you.') }
                         : { label: tr('Follow me'), icon: 'follow', action: 'follow', off: out ? '' : tr('Get them out first'),
                             desc: tr('Have them walk with you.') },
+            cuffed ? null : s.sitting ? { label: tr('Get up'), icon: 'handsup', action: 'getup', desc: tr('Back on their feet.') }
+                        : { label: tr('Sit down'), icon: 'hand', action: 'sit', off: seated || !out ? tr('Get them out first') : '',
+                            desc: tr('Sit them on the ground.') },
             cuffed ? null : { label: tr('Hands up'), icon: 'handsup', action: 'handsup', desc: tr('Order them to show their hands.') },
             cuffed ? null : { label: tr('Free to go'), icon: 'wave', action: 'release', desc: tr('End the stop. They go on their way.') },
             { label: tr('Get out of here'), icon: 'walk', action: 'scram', desc: tr('Ends it, whatever state they are in. Cuffs off, everyone runs.') },
@@ -1696,6 +1746,7 @@
             { label: tr('Front cuff'), icon: 'cuffs', action: 'cuff', arg: 'front',
               desc: tr('Calmly, hands in front: for the hurt, the old or the cooperative. They may still run.') },
             { label: tr('Aggressive cuff'), icon: 'cuffs', action: 'cuff', arg: 'hard', desc: tr('Grab them and cuff them. No chance to run.') },
+            { label: tr('Prone cuff'), icon: 'cuffs', action: 'cuff', arg: 'prone', desc: tr('Order them face down on the ground and cuff them there. They may still run.') },
         ] };
         if (at === 'custody') return { title: tr('Custody'), items: [
             seated ? { label: tr('Take out'), icon: 'out', action: 'unseat', desc: tr('Out of the back of your car.') }
@@ -1703,7 +1754,7 @@
             { label: s.escorted ? tr('Let go') : tr('Escort'), icon: s.escorted ? 'wave' : 'escort', action: 'escort',
               off: seated ? tr('In your car') : '', desc: s.escorted ? tr('Stop holding them.') : tr('Hold their arm and walk them with you.') },
             { label: tr('Uncuff'), icon: 'uncuff', action: 'uncuff', off: seated ? tr('In your car') : '', desc: tr('Take the handcuffs off.') },
-            s.sitting ? { label: tr('Get up'), icon: 'handsup', action: 'getup', desc: tr('Back on their feet.') }
+            s.sitting || s.prone ? { label: tr('Get up'), icon: 'handsup', action: 'getup', desc: tr('Back on their feet.') }
                       : { label: tr('Sit down'), icon: 'hand', action: 'sit', off: seated ? tr('In your car') : '', desc: tr('Sit them on the ground.') },
         ] };
         if (at === 'outcome') return { title: tr('Issue Violation'), items: [
@@ -2649,6 +2700,7 @@
             a.play().catch(() => {});
         }
         else if (d.type === 'hint') hint(d);
+        else if (d.type === 'clue') clue(d);
         else if (d.type === 'modes') modes(d);
         else if (d.type === 'questions' && rad && rad.kind === 'person') {
             rad.s.questions = Array.isArray(d.questions) ? d.questions : [];

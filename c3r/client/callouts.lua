@@ -40,8 +40,8 @@ local function mark(m)
     marks[#marks + 1] = m
 end
 
--- Who / what my objectives are about, in the world: a bobbing amber arrow over their head (or the car), so it's
--- plain who to talk to. { { net, kind } }
+-- Who / what my objectives are about, in the world: a badge over their head (or the car), so it's plain who
+-- to talk to (client/badge.lua). { { net, kind } }
 local pointed = {}
 
 local function set_marks(card)
@@ -55,9 +55,9 @@ local function set_marks(card)
     end
 end
 
--- The arrows: within 60 m, not for someone I'm talking to right now (the menu's on them), drawn every frame only
+-- The badges: within 60 m, not for someone I'm talking to right now (the menu's on them), drawn every frame only
 -- while one is close.
-local ARROW_RANGE = 60.0
+local BADGE_RANGE = 60.0
 CreateThread(function()
     local HEAD = 31086 -- SKEL_Head
     while true do
@@ -69,9 +69,8 @@ CreateThread(function()
                 if ent ~= 0 and DoesEntityExist(ent) and not IsEntityDead(ent) and not (Stop and Stop.occ and Stop.occ[p.net]) then
                     local at = p.kind == 'person' and GetPedBoneCoords(ent, HEAD, 0.0, 0.0, 0.0) + vector3(0.0, 0.0, 0.55)
                         or GetEntityCoords(ent) + vector3(0.0, 0.0, 1.6)
-                    if #(at - me) < ARROW_RANGE then
-                        DrawMarker(0, at.x, at.y, at.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.28, 0.28, 0.28, 240, 176, 64, 210,
-                            true, true, 2, false, nil, nil, false)
+                    if #(at - me) < BADGE_RANGE then
+                        Badge(ent, p.kind == 'person' and 'talk' or 'car', at)
                         drew = true
                     end
                 end
@@ -905,23 +904,30 @@ RegisterNetEvent('c3r:callout:found', function(label, text, key)
     if key then looked[key] = true end
 end)
 
--- Evidence I haven't looked at yet has a bobbing amber arrow over it (the prop, its spot, or the car it's on) once
+-- Evidence I haven't looked at yet has a badge over it (the prop, its spot, or the car it's on) once
 -- I'm within CLUE_RANGE of it, like the people my objective is about. (Not an outline: those redraw the object every
 -- frame, and cost far more.) Drawn every frame only while one is in range.
 local CLUE_RANGE = 30.0
+
+-- Where a clue's badge and prompt go, and the badge's key (on a person: over their head, as their own badge is).
+local function clue_badge(cl, at)
+    if not cl.on then return at + vector3(0.0, 0.0, 0.7), 'clue:' .. cl.key end
+    local ent = NetToEnt(cl.on)
+    if IsEntityAPed(ent) then return GetPedBoneCoords(ent, 31086, 0.0, 0.0, 0.0) + vector3(0.0, 0.0, 0.55), ent end -- SKEL_Head
+    return at + vector3(0.0, 0.0, 1.6), ent
+end
 CreateThread(function()
     while true do
         local drew = false
         if call and clues[1] and not (EmsScreen and EmsScreen()) then
             local me = GetEntityCoords(PlayerPedId())
             for _, cl in ipairs(clues) do
-                local car = cl.on and (cl.range or 0) > 2 -- (on a person: their own arrow, if they're the objective)
+                local car = cl.on and (cl.range or 0) > 2 -- (on a person: their own badge, if they're the objective)
                 if not looked[cl.key] and (car or not cl.on) then
                     local at = clue_pos(cl)
                     if at and #(at - me) < CLUE_RANGE then
-                        at = at + vector3(0.0, 0.0, car and 1.6 or 0.7)
-                        DrawMarker(0, at.x, at.y, at.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.24, 0.24, 0.24, 240, 176, 64, 210,
-                            true, true, 2, false, nil, nil, false)
+                        local spot, key = clue_badge(cl, at)
+                        Badge(key, 'search', spot) -- (on a car: instead of the car's own)
                         drew = true
                     end
                 end
@@ -931,17 +937,30 @@ CreateThread(function()
     end
 end)
 
--- Up close: the game's help text with the key.
+-- Up close: the badge opens into a prompt with the key (the page draws it; sent again only when it moves or changes).
+CluePrompt = false -- up now: E is for the evidence, so client/menu.lua's hint stays off
 CreateThread(function()
+    local last = {}
     while true do
-        local cl = nil
-        if call and clues[1] then cl = nearest_clue() end
-        if cl and not AltHeld() then
-            BeginTextCommandDisplayHelp('STRING')
-            AddTextComponentSubstringPlayerName(('~INPUT_CONTEXT~ %s: %s'):format(cl.drag and looked[cl.key] and L('Drag') or L('Inspect'), cl.label))
-            EndTextCommandDisplayHelp(0, false, false, -1)
+        local cl, at
+        if call and clues[1] then cl, at = nearest_clue() end
+        if cl and at and not AltHeld() and not IsNuiFocused() and not IsPauseMenuActive() and not (EmsScreen and EmsScreen()) then
+            local spot, key = clue_badge(cl, at)
+            local on, x, y = GetScreenCoordFromWorldCoord(spot.x, spot.y, spot.z)
+            if not on then x, y = 0.5, 0.8 end -- (behind you, or over the top of the screen: it's still what E does)
+            local drag = cl.drag and looked[cl.key] and true or false
+            if not CluePrompt or last.key ~= cl.key or last.drag ~= drag or math.abs(x - last.x) > 0.0004 or math.abs(y - last.y) > 0.0004 then
+                last.key, last.drag, last.x, last.y = cl.key, drag, x, y
+                SendNUIMessage({ type = 'clue', show = true, x = x, y = y, key = KeyName('+c3r_interact', 'E'), drag = drag,
+                                 action = drag and L('Drag') or L('Inspect'), label = cl.label })
+            end
+            CluePrompt, BadgeOff = true, key
             Wait(0)
         else
+            if CluePrompt then
+                CluePrompt, BadgeOff = false, nil
+                SendNUIMessage({ type = 'clue', show = false })
+            end
             Wait(call and clues[1] and 250 or 1000)
         end
     end
