@@ -831,8 +831,9 @@ end
 local function home_of(inc, spec)
     local street = type(spec.home) == 'string' and (inc.loc.streets or {})[spec.home] or inc.loc.street
     inc.homes = inc.homes or {}
-    inc.homes[street] = inc.homes[street] or (math.random(10, 999) .. ' ' .. street) -- (one house per street)
-    return inc.homes[street]
+    local key = spec.home == true and street or (spec.home .. '@' .. street) -- (a point's house: next door, not the same one)
+    inc.homes[key] = inc.homes[key] or (math.random(10, 999) .. ' ' .. street) -- (one house per street, and per point)
+    return inc.homes[key]
 end
 
 -- Names already in this call: two people never share one (a household's one surname made it happen, and a name
@@ -1330,9 +1331,11 @@ end
 function Callouts.acted(s, o, action, arg, before)
     local p = ByNet[o.net]
     if not p or p.inc.state ~= 'open' then return end
+    local changed = {} -- (collected first: a handler may add facts to this person while they fire)
     for k, v in pairs(o.facts) do
-        if before[k] ~= v then fire(p.inc, 'fact', p.key, k, v, s.src) end
+        if before[k] ~= v then changed[#changed + 1] = { k, v } end
     end
+    for _, f in ipairs(changed) do fire(p.inc, 'fact', p.key, f[1], f[2], s.src) end
     fire(p.inc, 'act', p.key, action, arg, s.src)
 end
 
